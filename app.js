@@ -76,7 +76,7 @@
     const por = (s) => r.lista.filter((v) => v.situacao === s);
     const anteriores = mes === atual ? atrasadas.filter((v) => v.data < `${mes}-01`) : [];
     const alerta = (classe, titulo, lista) => (lista.length
-      ? `<div class="alerta ${classe}"><strong>${titulo}: ${reais(R.soma(lista))}</strong><span>${lista.slice(0, 3).map((v) => esc(v.conta.fornecedor)).join(', ')}${lista.length > 3 ? ` e mais ${lista.length - 3}` : ''}</span></div>` : '');
+      ? `<div class="alerta ${classe}"><strong>${titulo}${R.soma(lista) ? `: ${reais(R.soma(lista))}` : ''}</strong><span>${lista.slice(0, 3).map((v) => esc(v.conta.fornecedor)).join(', ')}${lista.length > 3 ? ` e mais ${lista.length - 3}` : ''}</span></div>` : '');
     const semValor = contas.filter(faltaValor).length;
     const semValorNoMes = r.lista.filter((v) => !v.valor).length;
     const proximos = [1, 2, 3, 4, 5, 6].map((n) => R.somaMeses(`${atual}-01`, n).slice(0, 7));
