@@ -1,32 +1,39 @@
-# Contas a pagar — VidroSauna
+# Contas a pagar
 
-Controle de dívidas e gastos (parcelados ou contínuos, mensais ou semanais), com marcação de parcelas pagas e projeção mês a mês por categoria e por nome.
+Aplicativo para controlar contas, parcelas e compras recorrentes. Funciona no navegador do celular e do computador, em português e em reais.
 
-Site estático (HTML + JS), dados no Supabase, publicado na Vercel.
+As suas contas **não ficam neste repositório**. Elas ficam no seu aparelho e, se você quiser, em um segundo repositório privado.
 
-## Arquivos
+## 1. Colocar no ar
 
-| Arquivo | Para quê |
+1. No repositório, abra **Settings**. No fim da página, em **Change repository visibility**, mude para **Public**. No plano gratuito, o GitHub só publica páginas de repositórios públicos. Quem encontrar o endereço vê o aplicativo vazio, nunca as suas contas.
+2. Ainda em **Settings**, abra **Pages**. Em **Branch**, escolha `main` e clique em **Save**.
+3. Em alguns minutos o app abre em https://ximenes2x-a11y.github.io/contas-a-pagar/
+
+## 2. Instalar
+
+- **Android (Chrome):** abra o endereço, toque no menu e em **Adicionar à tela inicial**.
+- **iPhone (Safari):** toque em Compartilhar e em **Adicionar à Tela de Início**.
+- **Computador (Chrome ou Edge):** clique no ícone de instalar na barra de endereço.
+
+## 3. Ver as mesmas contas no celular e no computador
+
+Abra **Ajustes** no aplicativo e siga os três passos: criar o repositório privado `contas-dados`, criar uma chave de acesso só para ele e colar os dois dados. Repita a última parte no outro aparelho.
+
+A chave fica guardada no navegador. Não use essa opção em computador de outras pessoas. Quando a chave vencer, crie outra e ligue de novo; as contas não se perdem.
+
+## 4. Lembretes
+
+| Como | Funciona com o app fechado? |
 | --- | --- |
-| `index.html` | O app inteiro |
-| `config.js` | URL e anon key do Supabase |
-| `schema.sql` | Tabelas, regras de acesso (RLS) e tempo real |
+| Aviso no topo da tela e notificação | Não. Aparecem ao abrir o app |
+| Agenda (Ajustes, "Baixar vencimentos para a agenda", ou o link em cada conta) | Sim |
+| E-mail diário pelo GitHub | Sim |
 
-## Como colocar no ar
+Os vencimentos colocados na agenda não mudam sozinhos quando você paga ou edita uma conta.
 
-1. **Supabase** → SQL Editor → cole e rode o `schema.sql`. No final, rode o `insert` com o(s) e-mail(s) que podem acessar:
-   ```sql
-   insert into public.contas_acesso (email) values ('seu-email@exemplo.com');
-   ```
-   Os e-mails precisam ter conta no Supabase Auth (as mesmas do Sistema OS servem).
-2. **config.js** → preencha `supabaseUrl` e `supabaseAnonKey` (Supabase → Project Settings → API → Project URL e anon public key). Nunca use a service_role key.
-3. **Vercel** → Add New → Project → importe este repositório do GitHub. Framework Preset: **Other**. Sem build command. Deploy.
+Para o e-mail diário, primeiro ligue a sincronização (passo 3). Depois, no repositório `contas-dados`, clique em **Add file**, **Create new file**, escreva o nome `.github/workflows/lembrete.yml` e cole o conteúdo de `lembrete-por-email/lembrete.yml`. O aviso chega por volta das 8h de Brasília, por e-mail ou pelo aplicativo do GitHub, conforme as suas [preferências de notificação](https://github.com/settings/notifications).
 
-Cada alteração enviada ao GitHub publica uma nova versão na Vercel automaticamente.
+## Cópia de segurança
 
-## Liberar ou tirar acesso de alguém
-
-```sql
-insert into public.contas_acesso (email) values ('pessoa@exemplo.com');
-delete from public.contas_acesso where email = 'pessoa@exemplo.com';
-```
+Em **Ajustes**, use **Baixar cópia** de vez em quando, principalmente se não ligar a sincronização. Limpar os dados do navegador apaga as contas daquele aparelho.
