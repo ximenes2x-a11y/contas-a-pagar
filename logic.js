@@ -117,10 +117,11 @@
     return [...mapa.values()].sort((x, y) => x.id.localeCompare(y.id));
   }
 
+  // Valor 0 quer dizer "ainda sem valor".
   function contaValida(c) {
     const data = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
     return !!c && typeof c.id === 'string' && typeof c.fornecedor === 'string' && typeof c.produto === 'string'
-      && Number.isInteger(c.valor) && c.valor > 0 && data(c.inicio) && Number.isFinite(c.alterada)
+      && Number.isInteger(c.valor) && c.valor >= 0 && data(c.inicio) && Number.isFinite(c.alterada)
       && (c.tipo === 'recorrente' ? Object.hasOwn(PASSO, c.frequencia) && (!c.fim || data(c.fim))
         : c.tipo === 'parcelada' && Number.isInteger(c.parcelas) && c.parcelas >= 1 && c.parcelas <= 420);
   }

@@ -30,14 +30,14 @@
     <h2 id="form-titulo">Nova conta</h2>
     <label>Fornecedor<input name="fornecedor" maxlength="80" autocomplete="off" list="fornecedores"></label>
     <datalist id="fornecedores"></datalist>
-    <label>Produto ou serviço<input name="produto" maxlength="120" autocomplete="off"></label>
+    <label>Produto ou serviço (opcional)<input name="produto" maxlength="120" autocomplete="off"></label>
     <fieldset class="escolha">
       <legend>Como você paga</legend>
       <label><input type="radio" name="tipo" value="parcelada" checked><span>À vista ou parcelado</span></label>
       <label><input type="radio" name="tipo" value="recorrente"><span>Recorrente</span></label>
     </fieldset>
     <div class="dupla">
-      <label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="Se já souber"></label>
       <label data-so="parcelada">Quantas vezes<input name="parcelas" type="number" min="1" max="420" value="1" inputmode="numeric"></label>
       <label data-so="recorrente">Repete<select name="frequencia">
         <option value="mensal">Todo mês</option><option value="semanal">Toda semana</option>

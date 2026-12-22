@@ -45,6 +45,8 @@ main { max-width: 1128px; margin: 0 auto; padding: 24px 24px 48px; }
 .alerta { display: grid; gap: 2px; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; background: var(--hoje-f); color: var(--hoje); }
 .alerta.atraso { background: var(--atraso-f); color: var(--atraso); }
 
+.alerta.neutro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--papel); color: var(--tinta); }
+
 .resumo { padding: 20px; background: var(--papel); border-radius: 12px; }
 .resumo .total { font-size: clamp(2rem, 7vw, 2.75rem); font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .resumo dl { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 12px 0 0; }
@@ -108,6 +110,8 @@ dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
 dialog::backdrop { background: #0b1020a6; }
 dialog form, #detalhe-corpo, .bloco, .campos { display: grid; gap: 14px; }
 .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.linha { grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; align-items: center; }
+.linha b { color: var(--tinta); font-size: 1rem; }
 .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .erro { color: var(--atraso); }
 .erro:empty, #previa:empty { display: none; }

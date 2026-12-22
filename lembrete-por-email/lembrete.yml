@@ -33,7 +33,7 @@ jobs:
           for (const { number } of JSON.parse(gh('issue', 'list', '--label', 'lembrete', '--state', 'open', '--json', 'number'))) gh('issue', 'close', String(number));
           if (!vs.length) { console.log('Nada para pagar hoje.'); process.exit(0); }
           const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-          const linha = (v) => `- ${v.data.split('-').reverse().join('/')}: ${v.fornecedor}, ${v.produto} (${v.parcela}), **${reais(v.valor)}**`;
+          const linha = (v) => `- ${v.data.split('-').reverse().join('/')}: ${[v.fornecedor, v.produto].filter(Boolean).join(', ')} (${v.parcela}), **${v.valor ? reais(v.valor) : 'valor a definir'}**`;
           const parte = (t, l) => (l.length ? `### ${t}\n${l.map(linha).join('\n')}\n\n` : '');
           const deHoje = vs.filter((v) => v.data === hoje);
           const atrasadas = vs.filter((v) => v.data < hoje);

@@ -4,6 +4,8 @@
   const $ = (s, onde = document) => onde.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const reais = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const valorTxt = (c) => (c ? reais(c) : 'Sem valor');
+  const emCampo = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
   const utc = (d) => new Date(`${d}T00:00:00Z`);
   const dataBR = (d) => utc(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
   const nomeMes = (m, ano = true) => {
@@ -36,6 +38,8 @@
     agendarSync();
   }
   const trocar = (id, f) => mudarContas(contas.map((c) => (c.id === id ? f(c) : c)));
+  const faltaValor = (c) => !c.excluida && !c.valor;
+  const comValor = (c, valor) => ({ ...c, valor, ...(c.tipo === 'parcelada' && { valorPor: 'parcela' }), alterada: Date.now() });
   const mudarParcela = (id, i, dados) => trocar(id, (c) => ({
     ...c, ocorrencias: { ...c.ocorrencias, [i]: { ...(c.ocorrencias || {})[i], ...dados, t: Date.now() } },
   }));
@@ -50,8 +54,8 @@
       <div class="canhoto"><b>${v.data.slice(8)}</b><small>${mesCurto(v.data)}</small></div>
       <button type="button" class="corpo" data-acao="detalhe" data-id="${esc(v.id)}" data-i="${v.i}">
         <strong>${esc(v.conta.fornecedor)}</strong>
-        <span class="det">${esc(v.conta.produto)} · ${v.parcela}${nota}</span>
-        <span class="val">${reais(v.valor)}</span>
+        <span class="det">${v.conta.produto ? `${esc(v.conta.produto)} · ` : ''}${v.parcela}${nota}</span>
+        <span class="val">${valorTxt(v.valor)}</span>
       </button>
       <button type="button" class="pagar" data-acao="${paga ? 'reabrir' : 'pagar'}" data-id="${esc(v.id)}" data-i="${v.i}"
         aria-label="${paga ? 'Desfazer pagamento' : 'Marcar como paga'}: ${esc(v.conta.fornecedor)}">${paga ? 'Desfazer' : 'Paguei'}</button>
@@ -73,6 +77,8 @@
     const anteriores = mes === atual ? atrasadas.filter((v) => v.data < `${mes}-01`) : [];
     const alerta = (classe, titulo, lista) => (lista.length
       ? `<div class="alerta ${classe}"><strong>${titulo}: ${reais(R.soma(lista))}</strong><span>${lista.slice(0, 3).map((v) => esc(v.conta.fornecedor)).join(', ')}${lista.length > 3 ? ` e mais ${lista.length - 3}` : ''}</span></div>` : '');
+    const semValor = contas.filter(faltaValor).length;
+    const semValorNoMes = r.lista.filter((v) => !v.valor).length;
     const proximos = [1, 2, 3, 4, 5, 6].map((n) => R.somaMeses(`${atual}-01`, n).slice(0, 7));
 
     return `
@@ -86,9 +92,11 @@
       ${alerta('atraso', `${contasN(atrasadas.length)} em atraso`, atrasadas)}
       ${alerta('', venceHoje.length === 1 ? '1 conta vence hoje' : `${venceHoje.length} contas vencem hoje`, venceHoje)}
       ${alerta('', cfg.antecedencia === 1 ? 'Vence amanhã' : `Vence nos próximos ${cfg.antecedencia} dias`, breve)}
+      ${semValor ? `<div class="alerta neutro"><strong>${contasN(semValor)} sem valor</strong><button type="button" data-acao="preencher">Preencher valores</button></div>` : ''}
       <section class="resumo">
         <p class="nota">Estimativa para ${nomeMes(mes, false).toLowerCase()}</p>
         <p class="total">${reais(r.total)}</p>
+        ${semValorNoMes ? `<p class="nota">Ainda não inclui ${contasN(semValorNoMes)} sem valor.</p>` : ''}
         ${r.total ? `<progress max="${r.total}" value="${r.pago}" aria-label="Parte já paga"></progress>` : ''}
         <dl><div><dt>Falta pagar</dt><dd>${reais(r.falta)}</dd></div><div><dt>Já pago</dt><dd>${reais(r.pago)}</dd></div>
         <div><dt>Contas pagas</dt><dd>${r.quantasPagas} de ${r.quantas}</dd></div></dl>
@@ -141,8 +149,8 @@
           <td>${v ? `<button type="button" class="link" data-acao="detalhe" data-id="${esc(c.id)}" data-i="${v.i}">${esc(c.fornecedor)}</button>` : esc(c.fornecedor)}</td>
           <td>${esc(c.produto)}</td>
           <td>${rec ? `Recorrente, ${FREQ[c.frequencia]}` : c.parcelas > 1 ? `${vs.length - abertas.length} de ${c.parcelas} pagas` : 'À vista'}</td>
-          <td class="num">${rec ? reais(c.valor) : reais(R.soma(vs))}</td>
-          <td class="num">${rec ? 'Sem total' : reais(R.soma(abertas))}</td></tr>` };
+          <td class="num">${rec ? valorTxt(c.valor) : valorTxt(R.soma(vs))}</td>
+          <td class="num">${rec ? 'Sem total' : c.valor ? reais(R.soma(abertas)) : 'Sem valor'}</td></tr>` };
       }).sort((a, b) => a.data.localeCompare(b.data));
       return `<table><thead><tr><th>Próximo</th><th>Fornecedor</th><th>Produto</th><th>Pagamento</th><th class="num">Valor</th><th class="num">Falta pagar</th></tr></thead><tbody>${linhas.map((l) => l.html).join('')}</tbody></table>`;
     }
@@ -161,7 +169,7 @@
     return `<table><thead><tr><th>Vencimento</th><th>Fornecedor</th><th>Produto</th><th>Parcela</th><th class="num">Valor</th><th>Situação</th></tr></thead>
       <tbody>${vs.map((v) => `<tr class="${v.situacao}"><td>${dataBR(v.data)}</td>
         <td><button type="button" class="link" data-acao="detalhe" data-id="${esc(v.id)}" data-i="${v.i}">${esc(v.conta.fornecedor)}</button></td>
-        <td>${esc(v.conta.produto)}</td><td>${v.parcela}</td><td class="num">${reais(v.valor)}</td><td><span class="sit">${SIT[v.situacao]}</span></td></tr>`).join('')}</tbody>
+        <td>${esc(v.conta.produto)}</td><td>${v.parcela}</td><td class="num">${valorTxt(v.valor)}</td><td><span class="sit">${SIT[v.situacao]}</span></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="4">Total de ${vs.length} ${vs.length === 1 ? 'vencimento' : 'vencimentos'}</td><td class="num">${reais(R.soma(vs))}</td></tr></tfoot></table>
       ${f.periodo === 'tudo' && fim !== '9999-12-31' ? '<p class="nota">As contas recorrentes aparecem até 12 meses à frente.</p>' : ''}`;
   }
@@ -237,7 +245,7 @@
     campo('inicio').value = R.hoje();
     if (c) {
       for (const n of ['fornecedor', 'produto', 'tipo', 'inicio']) campo(n).value = c[n];
-      campo('valor').value = (c.valor / 100).toFixed(2).replace('.', ',');
+      campo('valor').value = emCampo(c.valor);
       if (c.tipo === 'recorrente') { campo('frequencia').value = c.frequencia; campo('fim').value = c.fim || ''; }
       else { campo('parcelas').value = c.parcelas; campo('valorPor').value = c.valorPor; }
     }
@@ -248,7 +256,7 @@
 
   function lerForm() {
     const tipo = campo('tipo').value;
-    const d = { fornecedor: campo('fornecedor').value.trim(), produto: campo('produto').value.trim(), tipo, valor: R.lerValor(campo('valor').value), inicio: campo('inicio').value };
+    const d = { fornecedor: campo('fornecedor').value.trim(), produto: campo('produto').value.trim(), tipo, valor: campo('valor').value.trim() ? R.lerValor(campo('valor').value) : 0, inicio: campo('inicio').value };
     if (tipo === 'recorrente') return { ...d, frequencia: campo('frequencia').value, fim: campo('fim').value || null };
     const parcelas = Number(campo('parcelas').value);
     return { ...d, parcelas, valorPor: parcelas > 1 ? campo('valorPor').value : 'total' };
@@ -276,10 +284,9 @@
     const ja = !editando && d.parcelas > 1 ? Number(campo('jaPagas').value || 0) : 0;
     const erro = (n, t) => { $('#form-erro').textContent = t; campo(n).focus(); };
     if (!d.fornecedor) return erro('fornecedor', 'Informe o fornecedor.');
-    if (!d.produto) return erro('produto', 'Informe o produto ou serviço.');
-    if (!d.valor) return erro('valor', 'Informe um valor maior que zero, como 150,00.');
+    if (d.valor === null) return erro('valor', 'Informe um valor maior que zero, como 150,00, ou deixe em branco.');
     if (d.tipo === 'parcelada' && !(Number.isInteger(d.parcelas) && d.parcelas >= 1 && d.parcelas <= 420)) return erro('parcelas', 'O número de vezes deve ser de 1 a 420.');
-    if (d.tipo === 'parcelada' && d.valorPor === 'total' && d.valor < d.parcelas) return erro('valor', 'O valor é pequeno demais para tantas parcelas.');
+    if (d.tipo === 'parcelada' && d.valorPor === 'total' && d.valor && d.valor < d.parcelas) return erro('valor', 'O valor é pequeno demais para tantas parcelas.');
     if (!d.inicio) return erro('inicio', 'Informe a data de pagamento.');
     if (d.fim && d.fim < d.inicio) return erro('fim', 'A data final deve ser depois do primeiro pagamento.');
     if (!(Number.isInteger(ja) && ja >= 0 && ja <= d.parcelas) && ja !== 0) return erro('jaPagas', `As parcelas já pagas devem ser de 0 a ${d.parcelas}.`);
@@ -316,16 +323,16 @@
     const paga = v.situacao === 'paga';
     const total = c.tipo === 'recorrente' ? null : R.vencimentos([c], '0000-01-01', '9999-12-31');
     $('#detalhe-corpo').innerHTML = `
-      <div><h2 id="det-titulo">${esc(c.fornecedor)}</h2><p class="nota">${esc(c.produto)}</p></div>
+      <div><h2 id="det-titulo">${esc(c.fornecedor)}</h2>${c.produto ? `<p class="nota">${esc(c.produto)}</p>` : ''}</div>
       <dl class="dupla">
         <div><dt>Vencimento</dt><dd>${dataBR(v.data)}</dd></div>
         <div class="${v.situacao}"><dt>Situação</dt><dd class="sit">${SIT[v.situacao]}${paga && v.pagoEm ? ` em ${dataBR(v.pagoEm)}` : ''}</dd></div>
         <div><dt>Parcela</dt><dd>${v.parcela}</dd></div>
-        <div><dt>${total ? 'Total da compra' : 'Repete'}</dt><dd>${total ? reais(R.soma(total)) : FREQ[c.frequencia]}</dd></div>
+        <div><dt>${total ? 'Total da compra' : 'Repete'}</dt><dd>${total ? valorTxt(R.soma(total)) : FREQ[c.frequencia]}</dd></div>
       </dl>
       ${paga ? `<dl><dt>Valor pago</dt><dd>${reais(v.valor)}</dd></dl>`
-      : `<label>Valor deste vencimento (R$)<input id="det-valor" inputmode="decimal" autocomplete="off" value="${(v.valor / 100).toFixed(2).replace('.', ',')}"></label>
-         <p class="nota">Mudar aqui altera só este vencimento.</p>`}
+      : `<label>${c.valor ? 'Valor deste vencimento' : 'Valor de cada pagamento'} (R$)<input id="det-valor" inputmode="decimal" autocomplete="off" value="${emCampo(v.valor)}"></label>
+         <p class="nota">${c.valor || c.parcelas === 1 ? 'Mudar aqui altera só este vencimento.' : 'Vale para todos os vencimentos desta conta. Depois você pode mudar só um deles.'}</p>`}
       <p class="erro" role="alert" id="det-erro"></p>
       ${paga ? '<button type="button" data-acao="det-reabrir">Desfazer pagamento</button>'
       : `<button type="button" class="primario" data-acao="det-pagar">Marcar como paga</button>
@@ -336,17 +343,48 @@
     $('#detalhe').showModal();
   }
 
+  // Preenche de uma vez as contas cadastradas sem valor.
+  function abrirPreencher() {
+    const lista = contas.filter(faltaValor).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    $('#detalhe-corpo').innerHTML = `<h2 id="det-titulo">Preencher valores</h2>
+      <p class="nota">Digite o valor de cada pagamento. O que ficar em branco continua sem valor.</p>
+      <form id="preencher" class="campos" novalidate>
+        ${lista.map((c) => `<label class="linha"><span><b>${esc(c.fornecedor)}</b>${c.produto ? ` ${esc(c.produto)}` : ''}<br>${c.tipo === 'recorrente' ? `Recorrente, ${FREQ[c.frequencia]}` : c.parcelas > 1 ? `${c.parcelas} parcelas` : 'À vista'}, a partir de ${dataBR(c.inicio)}</span>
+          <input data-id="${esc(c.id)}" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>`).join('')}
+        <p class="erro" role="alert" id="preencher-erro"></p>
+        <div class="acoes"><button type="button" data-acao="fechar">Cancelar</button><button type="submit" class="primario">Salvar valores</button></div>
+      </form>`;
+    $('#detalhe').showModal();
+  }
+
+  function salvarValores() {
+    const novos = new Map();
+    for (const e of document.querySelectorAll('#preencher input')) {
+      if (!e.value.trim()) continue;
+      const n = R.lerValor(e.value);
+      if (!n) { $('#preencher-erro').textContent = `Confira o valor “${e.value}”. Use o formato 150,00.`; e.focus(); return; }
+      novos.set(e.dataset.id, n);
+    }
+    $('#detalhe').close();
+    if (!novos.size) return;
+    mudarContas(contas.map((c) => (novos.has(c.id) ? comValor(c, novos.get(c.id)) : c)));
+    avisar(`${novos.size === 1 ? '1 valor salvo' : `${novos.size} valores salvos`}.`);
+  }
+  $('#detalhe').addEventListener('submit', (e) => { e.preventDefault(); salvarValores(); });
+
   // Devolve o ajuste digitado (null = valor normal) ou undefined se for inválido.
   function ajusteDigitado() {
     const n = R.lerValor($('#det-valor').value);
     if (!n) { $('#det-erro').textContent = 'Informe um valor maior que zero, como 150,00.'; $('#det-valor').focus(); return undefined; }
     const c = contas.find((x) => x.id === aberto.id);
+    if (!c.valor) { trocar(c.id, (x) => comValor(x, n)); return null; }
     return n === R.valorBase(c, aberto.i) ? null : n;
   }
 
   function pagar(id, i, ajuste) {
     const v = acharVenc(id, i);
     if (!v) return;
+    if (!v.valor && !ajuste) { abrirDetalhe(id, i); $('#det-erro').textContent = 'Informe o valor antes de marcar como paga.'; $('#det-valor').focus(); return; }
     const antes = v.conta.ocorrencias?.[i]?.ajuste ?? null;
     const novo = ajuste === undefined ? antes : ajuste;
     mudarParcela(id, i, { pago: true, pagoEm: R.hoje(), ajuste: novo, valorPago: novo ?? R.valorBase(v.conta, i) });
@@ -355,13 +393,14 @@
   const reabrir = (id, i) => mudarParcela(id, i, { pago: false, pagoEm: null, valorPago: null });
 
   // ---------- Lembretes ----------
-  const textoVenc = (v) => `${v.conta.fornecedor}: ${reais(v.valor)}`;
+  const textoVenc = (v) => `${v.conta.fornecedor}: ${v.valor ? reais(v.valor) : 'valor a definir'}`;
+  const detalheVenc = (v) => (v.conta.produto ? `${v.conta.produto} (${v.parcela})` : v.parcela);
 
   function linkAgenda(v) {
     const p = new URLSearchParams({
       action: 'TEMPLATE', text: `Pagar ${textoVenc(v)}`,
       dates: `${v.data.replaceAll('-', '')}/${R.somaDias(v.data, 1).replaceAll('-', '')}`,
-      details: `${v.conta.produto} (${v.parcela})`,
+      details: detalheVenc(v),
     });
     return `https://calendar.google.com/calendar/render?${p}`;
   }
@@ -385,7 +424,7 @@
     for (const v of vs) {
       linhas.push('BEGIN:VEVENT', `UID:${v.id}-${v.i}@contas-a-pagar`, `DTSTAMP:${carimbo}`,
         `DTSTART;VALUE=DATE:${v.data.replaceAll('-', '')}`, `DTEND;VALUE=DATE:${R.somaDias(v.data, 1).replaceAll('-', '')}`,
-        `SUMMARY:${t(`Pagar ${textoVenc(v)}`)}`, `DESCRIPTION:${t(`${v.conta.produto} (${v.parcela})`)}`,
+        `SUMMARY:${t(`Pagar ${textoVenc(v)}`)}`, `DESCRIPTION:${t(detalheVenc(v))}`,
         'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Conta vence hoje', 'TRIGGER:PT9H', 'END:VALARM', 'END:VEVENT');
     }
     baixar('vencimentos.ics', `${linhas.concat('END:VCALENDAR').map(dobrar).join('\r\n')}\r\n`, 'text/calendar');
@@ -476,6 +515,7 @@
   // ---------- Eventos ----------
   const acoes = {
     nova: () => abrirForm(),
+    preencher: abrirPreencher,
     fechar: (b) => b.closest('dialog').close(),
     mes: (b) => { mes = R.somaMeses(`${mes}-01`, Number(b.dataset.n)).slice(0, 7); desenhar(); $(`[data-acao="mes"][data-n="${b.dataset.n}"]`).focus(); },
     'mes-atual': () => { mes = R.hoje().slice(0, 7); desenhar(); },
@@ -486,6 +526,7 @@
     'det-pagar': () => { const a = ajusteDigitado(); if (a !== undefined) { $('#detalhe').close(); pagar(aberto.id, aberto.i, a); } },
     'det-reabrir': () => { $('#detalhe').close(); reabrir(aberto.id, aberto.i); },
     'det-salvar': () => {
+      if (!$('#det-valor').value.trim() && faltaValor(contas.find((c) => c.id === aberto.id))) return $('#detalhe').close();
       const a = ajusteDigitado();
       if (a === undefined) return;
       $('#detalhe').close();
