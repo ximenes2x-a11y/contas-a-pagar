@@ -24,7 +24,7 @@ A chave fica guardada no navegador. Não use essa opção em computador de outra
 
 ## Produtos e período
 
-Em **Produtos** ficam os itens comprados várias vezes, sem dia certo. Toque em **Lançar compra** a cada compra. Na tela **Mês**, **Escolher período** abre um calendário para ver a estimativa entre duas datas.
+Em **Produtos** ficam os itens comprados várias vezes, sem dia certo. Toque em **Lançar compra** a cada compra. Na tela **Mês**, **Escolher período** abre um calendário para ver a estimativa entre duas datas. Na **Listagem**, o campo **Período** abre o mesmo calendário.
 
 ## 4. Lembretes
 

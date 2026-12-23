@@ -87,7 +87,9 @@ progress::-moz-progress-bar { background: var(--paga); }
 .vazio { padding: 32px 0; display: grid; gap: 12px; justify-items: start; }
 
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
-.filtros label { flex: 1 1 160px; }
+.filtros label, .filtros .campo { flex: 1 1 160px; }
+.campo { display: grid; gap: 4px; font-size: .9rem; color: var(--suave); }
+.campo button { width: 100%; padding: 0 12px; text-align: left; font-size: 16px; color: var(--tinta); }
 label { display: grid; gap: 4px; font-size: .9rem; color: var(--suave); }
 input, select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid var(--linha); border-radius: 8px; background: var(--papel); color: var(--tinta); font-size: 16px; }
 table { width: 100%; border-collapse: collapse; background: var(--papel); border-radius: 10px; }
@@ -156,6 +158,7 @@ button:disabled { opacity: .5; cursor: default; }
   .pagar { margin-right: 8px; padding: 0 10px; }
   #aviso { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .filtros label { flex-basis: 40%; }
+  .filtros .campo { flex-basis: 100%; }
   .filtros .busca { flex-basis: 100%; }
   td .link { min-height: 32px; }
   /* A tabela vira linhas de duas colunas. */

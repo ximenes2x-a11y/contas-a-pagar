@@ -31,7 +31,7 @@
   let mes = R.hoje().slice(0, 7);
   let periodo = null; // { de, ate } quando a estimativa não é a do mês
   let buscaProduto = '';
-  let filtros = { modo: 'vencimento', busca: '', situacao: 'todas', tipo: 'todos', periodo: '3' };
+  let filtros = { modo: 'vencimento', busca: '', situacao: 'todas', tipo: 'todos', periodo: null };
   let editando = null;
   let estadoSync = '';
 
@@ -138,7 +138,7 @@
       <label>Tipo<select data-filtro="tipo">${opcoes([['todos', 'Todos'], ['vista', 'À vista'], ['parcelada', 'Parceladas'], ['recorrente', 'Recorrentes']], f.tipo)}</select></label>
       ${f.modo === 'vencimento' ? `
       <label>Situação<select data-filtro="situacao">${opcoes([['todas', 'Todas'], ['abertas', 'Não pagas'], ['atrasada', 'Atrasadas'], ['paga', 'Pagas']], f.situacao)}</select></label>
-      <label>Período<select data-filtro="periodo">${opcoes([['0', 'Este mês'], ['3', 'Próximos 3 meses'], ['12', 'Próximos 12 meses'], ['tudo', 'Tudo, desde o início']], f.periodo)}</select></label>` : ''}
+      <div class="campo"><span id="rotulo-periodo">Período</span><button type="button" id="periodo-lista" data-acao="periodo-lista" aria-labelledby="rotulo-periodo periodo-lista">${f.periodo === 'tudo' ? 'Tudo' : f.periodo ? textoPeriodo(f.periodo) : 'Próximos 3 meses'}</button></div>` : ''}
     </div><div id="resultado">${resultado()}</div>`;
   }
 
@@ -171,13 +171,18 @@
     }
 
     const inicioMes = `${dia.slice(0, 7)}-01`;
-    const ate = R.fimDoMes(R.somaMeses(inicioMes, f.periodo === 'tudo' ? 12 : Number(f.periodo)).slice(0, 7));
-    const fim = f.periodo === 'tudo' && !alvo.some((c) => c.tipo === 'recorrente') ? '9999-12-31' : ate;
-    // Conta atrasada de meses anteriores aparece sempre, para não ficar esquecida.
-    let vs = R.vencimentos(alvo, '0000-01-01', fim, dia)
-      .filter((v) => f.periodo === 'tudo' || v.data >= inicioMes || v.situacao === 'atrasada');
-    if (f.periodo === 'tudo' && fim !== '9999-12-31') {
-      vs = vs.concat(R.vencimentos(alvo.filter((c) => c.tipo !== 'recorrente'), R.somaDias(fim, 1), '9999-12-31', dia));
+    const tudo = f.periodo === 'tudo';
+    const recorrentes = alvo.some((c) => c.tipo === 'recorrente');
+    const fimEm = (n) => R.fimDoMes(R.somaMeses(inicioMes, n).slice(0, 7));
+    let vs;
+    if (tudo) {
+      vs = R.vencimentos(alvo, '0000-01-01', fimEm(12), dia)
+        .concat(R.vencimentos(alvo.filter((c) => c.tipo !== 'recorrente'), R.somaDias(fimEm(12), 1), '9999-12-31', dia));
+    } else if (f.periodo) {
+      vs = R.vencimentos(alvo, f.periodo.de, f.periodo.ate, dia);
+    } else {
+      // Sem datas escolhidas, a conta atrasada de meses anteriores também aparece, para não ficar esquecida.
+      vs = R.vencimentos(alvo, '0000-01-01', fimEm(3), dia).filter((v) => v.data >= inicioMes || v.situacao === 'atrasada');
     }
     if (f.situacao !== 'todas') vs = vs.filter((v) => (f.situacao === 'abertas' ? v.situacao !== 'paga' : v.situacao === f.situacao));
     if (!vs.length) return nada;
@@ -186,7 +191,7 @@
         <td><button type="button" class="link" data-acao="detalhe" data-id="${esc(v.id)}" data-i="${v.i}">${esc(v.conta.fornecedor)}</button></td>
         <td>${esc(v.conta.produto)}</td><td>${v.parcela}</td><td class="num">${valorTxt(v.valor)}</td><td><span class="sit">${SIT[v.situacao]}</span></td></tr>`).join('')}</tbody>
       <tfoot><tr><td colspan="4">Total de ${vs.length} ${vs.length === 1 ? 'vencimento' : 'vencimentos'}</td><td class="num">${reais(R.soma(vs))}</td></tr></tfoot></table>
-      ${f.periodo === 'tudo' && fim !== '9999-12-31' ? '<p class="nota">As contas recorrentes aparecem até 12 meses à frente.</p>' : ''}`;
+      ${tudo && recorrentes ? '<p class="nota">As contas recorrentes aparecem até 12 meses à frente.</p>' : ''}`;
   }
 
   // Produtos comprados sem data fixa: cada compra é lançada quando acontece.
@@ -438,8 +443,10 @@
 
   // Calendário para escolher o período: o primeiro toque marca o início; o segundo, o fim.
   let cal = null;
-  function abrirPeriodo() {
-    cal = { de: periodo?.de || null, ate: periodo?.ate || null, mes: periodo ? periodo.de.slice(0, 7) : mes };
+  // Serve à estimativa (tela Mês) e à Listagem.
+  function abrirPeriodo(lista) {
+    const p = lista ? filtros.periodo : periodo;
+    cal = { lista, de: p?.de || null, ate: p?.ate || null, mes: p?.de ? p.de.slice(0, 7) : lista ? R.hoje().slice(0, 7) : mes };
     desenharCalendario();
     $('#detalhe').showModal();
   }
@@ -457,11 +464,11 @@
     }
     const r = cal.de && R.resumoEntre(contas, cal.de, ate, dia);
     $('#detalhe-corpo').innerHTML = `<h2 id="det-titulo">Escolher período</h2>
-      <div class="atalhos"><button type="button" data-acao="cal-atalho" data-n="6">7 dias</button><button type="button" data-acao="cal-atalho" data-n="14">15 dias</button><button type="button" data-acao="cal-atalho" data-n="29">30 dias</button></div>
+      <div class="atalhos"><button type="button" data-acao="cal-atalho" data-n="6">7 dias</button><button type="button" data-acao="cal-atalho" data-n="14">15 dias</button><button type="button" data-acao="cal-atalho" data-n="29">30 dias</button><button type="button" data-acao="cal-este-mes">Este mês</button>${cal.lista ? '<button type="button" data-acao="cal-tudo">Tudo</button>' : ''}</div>
       <div class="navmes"><button type="button" data-acao="cal-mes" data-n="-1" aria-label="Mês anterior">‹</button><h3>${nomeMes(cal.mes)}</h3><button type="button" data-acao="cal-mes" data-n="1" aria-label="Próximo mês">›</button></div>
       <div class="calendario">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((n) => `<small>${n}</small>`).join('')}${dias}</div>
       <p aria-live="polite">${!cal.de ? 'Toque no primeiro dia do período.' : `<strong>${textoPeriodo({ de: cal.de, ate })}: ${reais(r.total)}</strong><br><span class="nota">${cal.ate ? `${contasN(r.quantas)} no período.` : 'Agora toque no último dia.'}</span>`}</p>
-      <div class="acoes"><button type="button" data-acao="fechar">Cancelar</button><button type="button" class="primario" data-acao="cal-usar"${cal.de ? '' : ' disabled'}>Ver estimativa</button></div>`;
+      <div class="acoes"><button type="button" data-acao="fechar">Cancelar</button><button type="button" class="primario" data-acao="cal-usar"${cal.de ? '' : ' disabled'}>${cal.lista ? 'Ver listagem' : 'Ver estimativa'}</button></div>`;
     if (foco) $(foco, $('#detalhe-corpo'))?.focus();
   }
 
@@ -646,7 +653,13 @@
   const acoes = {
     nova: () => abrirForm(),
     preencher: abrirPreencher,
-    periodo: abrirPeriodo,
+    periodo: () => abrirPeriodo(false),
+    'periodo-lista': () => abrirPeriodo(true),
+    'cal-este-mes': () => {
+      cal.mes = R.hoje().slice(0, 7); cal.de = `${cal.mes}-01`; cal.ate = R.fimDoMes(cal.mes);
+      desenharCalendario('[data-acao="cal-usar"]');
+    },
+    'cal-tudo': () => { filtros.periodo = 'tudo'; $('#detalhe').close(); desenhar(); },
     'limpar-periodo': () => { periodo = null; desenhar(); },
     'cal-mes': (b) => { cal.mes = R.somaMeses(`${cal.mes}-01`, Number(b.dataset.n)).slice(0, 7); desenharCalendario(`[data-acao="cal-mes"][data-n="${b.dataset.n}"]`); },
     'cal-dia': (b) => {
@@ -658,7 +671,11 @@
       cal.de = R.hoje(); cal.ate = R.somaDias(cal.de, Number(b.dataset.n)); cal.mes = cal.de.slice(0, 7);
       desenharCalendario('[data-acao="cal-usar"]');
     },
-    'cal-usar': () => { periodo = { de: cal.de, ate: cal.ate || cal.de }; $('#detalhe').close(); desenhar(); window.scrollTo(0, 0); },
+    'cal-usar': () => {
+      const p = { de: cal.de, ate: cal.ate || cal.de };
+      if (cal.lista) filtros.periodo = p; else { periodo = p; window.scrollTo(0, 0); }
+      $('#detalhe').close(); desenhar();
+    },
     'novo-produto': () => abrirProduto(),
     'editar-produto': (b) => abrirProduto(produtos.find((p) => p.id === b.dataset.id)),
     'excluir-produto': () => {
