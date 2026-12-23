@@ -40,21 +40,23 @@
       <label><input type="radio" name="tipo" value="recorrente"><span>Recorrente</span></label>
     </fieldset>
     <div class="dupla">
-      <label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="Se já souber"></label>
+      <label><span id="rotulo-valor">Valor (R$)</span><input name="valor" inputmode="decimal" autocomplete="off" placeholder="Se já souber"></label>
+      <label>Quantidade<input name="quantidade" inputmode="decimal" autocomplete="off" value="1"></label>
+    </div>
+    <p id="total-compra" aria-live="polite"></p>
+    <div class="dupla">
       <label data-so="parcelada">Quantas vezes<input name="parcelas" type="number" min="1" max="420" value="1" inputmode="numeric"></label>
       <label data-so="recorrente">Repete<select name="frequencia">
         <option value="mensal">Todo mês</option><option value="semanal">Toda semana</option>
         <option value="quinzenal">A cada 14 dias</option><option value="anual">Todo ano</option>
       </select></label>
+      <label><span id="rotulo-data">Data de pagamento</span><input name="inicio" type="date" min="2000-01-01" max="2100-12-31"></label>
     </div>
-    <label data-varias>Esse valor é<select name="valorPor">
+    <label data-varias data-sem-quantidade>Esse valor é<select name="valorPor">
       <option value="total">o total da compra</option><option value="parcela">de cada parcela</option>
     </select></label>
-    <div class="dupla">
-      <label><span id="rotulo-data">Data de pagamento</span><input name="inicio" type="date" min="2000-01-01" max="2100-12-31"></label>
-      <label data-varias data-novo>Parcelas já pagas<input name="jaPagas" type="number" min="0" value="0" inputmode="numeric"></label>
-      <label data-so="recorrente">Até (opcional)<input name="fim" type="date" min="2000-01-01" max="2100-12-31"></label>
-    </div>
+    <label data-varias data-novo>Parcelas já pagas<input name="jaPagas" type="number" min="0" value="0" inputmode="numeric"></label>
+    <label data-so="recorrente">Até (opcional)<input name="fim" type="date" min="2000-01-01" max="2100-12-31"></label>
     <p id="previa" class="nota" aria-live="polite"></p>
     <p id="form-erro" class="erro" role="alert"></p>
     <div class="acoes">

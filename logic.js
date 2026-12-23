@@ -39,6 +39,15 @@
     return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
   }
 
+  // Aceita "3", "2,5", "2.5" e "1.000" (mil). Devolve número ou null.
+  function lerQuantidade(texto) {
+    let s = String(texto).trim();
+    if (/^\d{1,3}(\.\d{3})+(,\d{1,3})?$/.test(s)) s = s.replace(/\./g, '');
+    if (!/^\d+([.,]\d{1,3})?$/.test(s)) return null;
+    const n = Number(s.replace(',', '.'));
+    return n > 0 && n <= 1000000 ? n : null;
+  }
+
   const PASSO = {
     semanal: (d, i) => somaDias(d, 7 * i),
     quinzenal: (d, i) => somaDias(d, 14 * i),
@@ -120,11 +129,13 @@
     return [...mapa.values()].sort((x, y) => x.id.localeCompare(y.id));
   }
 
+  // "valor" é sempre o total; "unitario" e "quantidade" só existem quando a quantidade não é 1.
   // Valor 0 quer dizer "ainda sem valor".
   function contaValida(c) {
     const data = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(d));
     return !!c && typeof c.id === 'string' && typeof c.fornecedor === 'string' && typeof c.produto === 'string'
       && Number.isInteger(c.valor) && c.valor >= 0 && data(c.inicio) && Number.isFinite(c.alterada)
+      && (c.quantidade == null || (Number.isFinite(c.quantidade) && c.quantidade > 0 && Number.isInteger(c.unitario) && c.unitario >= 0))
       && (c.tipo === 'recorrente' ? Object.hasOwn(PASSO, c.frequencia) && (!c.fim || data(c.fim))
         : c.tipo === 'parcelada' && Number.isInteger(c.parcelas) && c.parcelas >= 1 && c.parcelas <= 420);
   }
@@ -132,7 +143,7 @@
   const produtoValido = (p) => !!p && typeof p.id === 'string' && typeof p.nome === 'string' && !!p.nome
     && typeof p.fornecedor === 'string' && Number.isFinite(p.alterada);
 
-  const api = { hoje, somaDias, somaMeses, diasEntre, lerValor, vencimento, valorBase, vencimentos, fimDoMes, doMes, soma, resumo, resumoEntre, atrasadas, juntar, contaValida, produtoValido };
+  const api = { hoje, somaDias, somaMeses, diasEntre, lerValor, lerQuantidade, vencimento, valorBase, vencimentos, fimDoMes, doMes, soma, resumo, resumoEntre, atrasadas, juntar, contaValida, produtoValido };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Regras = api;
 })(globalThis);
