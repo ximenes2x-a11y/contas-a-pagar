@@ -267,12 +267,17 @@
     </section>
     <section class="bloco"><h3>Mesmos dados no celular e no computador</h3>
       ${cfg.sync ? `<p>Ligado ao repositório ${esc(cfg.sync.repo)}.</p><p class="nota" id="estado-sync">${esc(estadoSync)}</p>
-        <div class="acoes"><button type="button" class="primario" data-acao="sincronizar">Sincronizar agora</button><button type="button" data-acao="desligar-sync">Desligar neste aparelho</button></div>`
+        <div class="acoes"><button type="button" class="primario" data-acao="sincronizar">Sincronizar agora</button><button type="button" data-acao="desligar-sync">Desligar neste aparelho</button></div>
+        <h4>Dar acesso a outra pessoa ou aparelho</h4>
+        <p>Envie o link. Quem abrir toca em um botão e já vê as mesmas contas.</p>
+        <p class="nota">Quem tiver o link pode ver, mudar e apagar tudo. Envie só para pessoas de confiança e não publique em grupos. Para cancelar o acesso, apague a chave no GitHub.</p>
+        <div class="acoes"><button type="button" class="primario" data-acao="copiar-link">Copiar link de acesso</button>${navigator.share ? '<button type="button" data-acao="enviar-link">Enviar link</button>' : ''}</div>`
       : `<p>Sem isso, cada aparelho guarda as próprias contas. Os passos 1 e 2 são feitos uma vez só; o 3, em cada aparelho.</p>
         <ol><li><a href="https://github.com/new?name=contas-dados&visibility=private" target="_blank" rel="noopener">Crie um repositório privado</a> chamado contas-dados.</li>
         <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Crie uma chave de acesso</a>: em “Only select repositories” escolha só contas-dados e, em permissões, “Contents” com “Read and write”.</li>
         <li>Cole os dois dados aqui.</li></ol>
-        <form id="form-sync" class="campos"><label>Repositório privado<input name="repo" placeholder="seu-usuario/contas-dados" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <p>Recebeu um link de acesso? Cole o link no primeiro campo e deixe o segundo em branco.</p>
+        <form id="form-sync" class="campos"><label>Repositório privado ou link de acesso<input name="repo" placeholder="seu-usuario/contas-dados" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
         <label>Chave de acesso<input name="chave" type="password" autocomplete="off"></label>
         <p class="erro" role="alert" id="sync-erro"></p>
         <div class="acoes"><button type="submit" class="primario">Ligar sincronização</button></div></form>`}
@@ -603,7 +608,7 @@
     return R.vencimentos(cs, '0000-01-01', R.somaDias(dia, 400), dia).filter((v) => v.situacao !== 'paga')
       .map((v) => ({ data: v.data, fornecedor: v.conta.fornecedor, produto: v.conta.produto, parcela: v.parcela, valor: v.valor }));
   };
-  let espera, rodando = false, denovo = false;
+  let espera, rodando = false, denovo = false, ultimoErro = '';
   function agendarSync() { if (cfg.sync) { clearTimeout(espera); espera = setTimeout(sincronizar, 700); } }
 
   async function sincronizar(manual) {
@@ -622,28 +627,81 @@
           desenharSePuder();
         }
         mostrarSync(`Última sincronização às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`);
+        ultimoErro = '';
         if (manual === true) avisar('Tudo sincronizado.');
       }
     } catch (e) {
       mostrarSync(e.message);
-      if (manual === true || !/Sem conexão/.test(e.message)) avisar(e.message);
+      if (manual === true || (!/Sem conexão/.test(e.message) && e.message !== ultimoErro)) avisar(e.message);
+      ultimoErro = e.message;
     }
     rodando = false;
     if (denovo) { denovo = false; agendarSync(); }
   }
   function mostrarSync(t) { estadoSync = t; const e = $('#estado-sync'); if (e) e.textContent = t; }
 
+  const REPO = /^[\w.-]+\/[\w.-]+$/;
+
+  async function ativarSync(novo) {
+    await Sync.verificar(novo);
+    cfg.sync = novo;
+    gravar('ajustes', cfg);
+    desenhar();
+    await sincronizar(true);
+  }
+
   async function ligarSync(f) {
-    const novo = { repo: f.repo.value.trim().replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), chave: f.chave.value.trim() };
+    const texto = f.repo.value.trim();
+    const novo = lerLink(texto) || { repo: texto.replace(/^https:\/\/github\.com\//, '').replace(/(\.git)?\/?$/, ''), chave: f.chave.value.trim() };
     const erro = $('#sync-erro');
-    if (!/^[\w.-]+\/[\w.-]+$/.test(novo.repo)) { erro.textContent = 'Escreva no formato seu-usuario/contas-dados.'; return; }
+    if (!REPO.test(novo.repo)) { erro.textContent = 'Escreva no formato seu-usuario/contas-dados.'; return; }
     if (!novo.chave) { erro.textContent = 'Cole a chave de acesso.'; return; }
     const botao = $('#form-sync button');
     botao.disabled = true; erro.textContent = '';
+    try { await ativarSync(novo); } catch (e) { erro.textContent = e.message; botao.disabled = false; }
+  }
+
+  // ---------- Link de acesso ----------
+  // Os dados vão depois do "#", parte do endereço que o navegador não envia ao servidor.
+  const MARCA = '#acesso=';
+  function linkAcesso() {
+    const { repo, chave } = cfg.sync;
+    // A chave clássica (ghp_) abriria todos os repositórios da pessoa.
+    if (!chave.startsWith('github_pat_')) {
+      avisar('Esta chave pode dar acesso a mais do que as contas. Crie uma do tipo “Fine-grained”, só para o repositório dos dados, e ligue de novo.');
+      return null;
+    }
+    const dados = btoa(`${repo}|${chave}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return `${location.origin}${location.pathname}${MARCA}${dados}`;
+  }
+
+  function lerLink(texto) {
+    const i = texto.indexOf(MARCA);
+    if (i < 0) return null;
     try {
-      await Sync.verificar(novo);
-      cfg.sync = novo; gravar('ajustes', cfg); desenhar(); sincronizar(true);
-    } catch (e) { erro.textContent = e.message; botao.disabled = false; }
+      const [repo, chave] = atob(texto.slice(i + MARCA.length).trim().replace(/-/g, '+').replace(/_/g, '/')).split('|');
+      return REPO.test(repo) && /^\w+$/.test(chave) ? { repo, chave } : null;
+    } catch { return null; }
+  }
+
+  let convite = null;
+  function receberLink() {
+    if (!location.hash.startsWith(MARCA)) return;
+    convite = lerLink(location.hash);
+    history.replaceState(null, '', location.pathname + location.search); // Tira a chave da barra de endereço.
+    if (!convite) { avisar('Este link de acesso está incompleto. Peça para enviarem de novo.'); return; }
+    if (cfg.sync?.repo === convite.repo && cfg.sync.chave === convite.chave) { avisar('Este aparelho já está ligado a estas contas.'); return; }
+    const minhas = contas.filter((c) => !c.excluida).length;
+    // Pergunta sempre: um link de outra pessoa não pode levar as contas deste aparelho sem aviso.
+    $('#confirma-corpo').innerHTML = `<h2 id="confirma-titulo">Abrir as contas compartilhadas?</h2>
+      <p>Você vai ver e editar as contas de <strong>${esc(convite.repo.split('/')[0])}</strong> (${esc(convite.repo)}).</p>
+      ${minhas ? `<p>${minhas === 1 ? 'A conta que já está neste aparelho será somada' : `As ${minhas} contas que já estão neste aparelho serão somadas`} às compartilhadas, e todos com acesso vão ver.</p>` : ''}
+      ${cfg.sync && cfg.sync.repo !== convite.repo ? `<p>Este aparelho deixa de sincronizar com ${esc(cfg.sync.repo)}.</p>` : ''}
+      <p class="erro" role="alert" id="convite-erro"></p>
+      <div class="acoes"><button type="button" data-acao="fechar">Agora não</button>
+        <button type="button" class="primario" data-acao="aceitar-convite" autofocus>Abrir as contas</button></div>`;
+    if ($('#confirma').open) $('#confirma').close();
+    $('#confirma').showModal();
   }
 
   // ---------- Arquivos ----------
@@ -744,6 +802,21 @@
     notificar: async () => { await Notification.requestPermission(); desenhar(); lembrar(); },
     agenda: arquivoAgenda,
     sincronizar: () => sincronizar(true),
+    'aceitar-convite': async (b) => {
+      b.disabled = true; b.textContent = 'Abrindo…'; $('#convite-erro').textContent = '';
+      try { await ativarSync(convite); $('#confirma').close(); }
+      catch (e) { $('#convite-erro').textContent = e.message; b.disabled = false; b.textContent = 'Tentar de novo'; }
+    },
+    'copiar-link': async () => {
+      const url = linkAcesso();
+      if (!url) return;
+      try { await navigator.clipboard.writeText(url); avisar('Link copiado. Agora cole na conversa com a pessoa.'); }
+      catch { avisar('O navegador não deixou copiar o link. Permita a área de transferência e tente de novo.'); }
+    },
+    'enviar-link': async () => {
+      const url = linkAcesso();
+      if (url) try { await navigator.share({ title: 'Contas a pagar', url }); } catch { /* A pessoa fechou a janela de envio. */ }
+    },
     'desligar-sync': () => { delete cfg.sync; gravar('ajustes', cfg); desenhar(); avisar('Sincronização desligada. As contas continuam neste aparelho.'); },
     exportar: () => baixar(`contas-${R.hoje()}.json`, JSON.stringify({ versao: 1, contas, produtos }, null, 1), 'application/json'),
     importar: () => $('#arquivo').click(),
@@ -772,9 +845,12 @@
   window.addEventListener('storage', (e) => { if (e.key === 'contas' || e.key === 'produtos') { contas = lerContas(); produtos = lerProdutos(); desenharSePuder(); } });
   window.addEventListener('online', agendarSync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { desenharSePuder(); lembrar(); agendarSync(); } });
-  setInterval(() => { desenharSePuder(); lembrar(); agendarSync(); }, 15 * 60000);
+  setInterval(() => { desenharSePuder(); lembrar(); }, 15 * 60000);
+  setInterval(() => { if (!document.hidden) agendarSync(); }, 60000); // Busca o que outras pessoas mudaram.
+  window.addEventListener('hashchange', receberLink);
 
   desenhar();
+  receberLink();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
   if (cfg.sync) sincronizar().then(lembrar); else lembrar();

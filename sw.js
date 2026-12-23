@@ -1,5 +1,5 @@
 // Permite abrir o app sem internet. Com internet, busca sempre a versão mais nova.
-const CACHE = 'contas-v6';
+const CACHE = 'contas-v7';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'logic.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
     const cache = await caches.open(CACHE);
     try {
       const r = await fetch(e.request, { cache: 'no-cache' });
-      if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));
+      if (r.ok) e.waitUntil(cache.put(e.request.url.split('#')[0], r.clone()));
       return r;
     } catch {
       return (await cache.match(e.request, { ignoreSearch: true })) || Response.error();

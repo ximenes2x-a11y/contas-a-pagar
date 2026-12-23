@@ -20,6 +20,10 @@ As suas contas **não ficam neste repositório**. Elas ficam no seu aparelho e, 
 
 Abra **Ajustes** no aplicativo e siga os três passos: criar o repositório privado `contas-dados`, criar uma chave de acesso só para ele e colar os dois dados. Repita a última parte no outro aparelho.
 
+Depois de ligar no primeiro aparelho, use **Copiar link de acesso**, em **Ajustes**, para ligar os outros ou dar acesso a outra pessoa. Quem abre o link vê, muda e apaga as mesmas contas, então envie só para pessoas de confiança. O link leva a chave: não o publique. Para cancelar o acesso de todos, apague a chave no GitHub.
+
+No iPhone, se adicionar o app à Tela de Início, abra o app por lá e cole o mesmo link em **Ajustes**.
+
 A chave fica guardada no navegador. Não use essa opção em computador de outras pessoas. Quando a chave vencer, crie outra e ligue de novo; as contas não se perdem.
 
 ## Produtos e período
