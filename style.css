@@ -110,7 +110,7 @@ tfoot td { border-bottom: 0; font-weight: 700; }
 
 dialog { width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px; border: 0; border-radius: 14px; background: var(--papel); color: var(--tinta); }
 dialog::backdrop { background: #0b1020a6; }
-dialog form, #detalhe-corpo, .bloco, .campos { display: grid; gap: 14px; }
+dialog form, #detalhe-corpo, #confirma-corpo, .bloco, .campos { display: grid; gap: 14px; }
 .dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .linha { grid-template-columns: minmax(0, 1fr) 120px; gap: 12px; align-items: center; }
 .linha b { color: var(--tinta); font-size: 1rem; }
@@ -124,6 +124,8 @@ dialog form, #detalhe-corpo, .bloco, .campos { display: grid; gap: 14px; }
 #aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 16px; min-height: 48px; border-radius: 8px; background: #101728; color: #fff; }
 #aviso .link { color: #b9caff; }
 
+#confirma { width: min(400px, calc(100vw - 24px)); }
+#confirma .valor { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
 .intro { margin: 4px 0 16px; max-width: 60ch; }
 .produtos { margin-top: 16px; }

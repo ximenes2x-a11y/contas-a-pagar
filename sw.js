@@ -1,5 +1,5 @@
 // Permite abrir o app sem internet. Com internet, busca sempre a versão mais nova.
-const CACHE = 'contas-v4';
+const CACHE = 'contas-v5';
 const ARQUIVOS = ['./', 'index.html', 'style.css', 'logic.js', 'sync.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {

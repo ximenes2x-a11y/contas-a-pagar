@@ -68,7 +68,7 @@
         <span class="val">${valorTxt(v.valor)}</span>
       </button>
       <button type="button" class="pagar" data-acao="${paga ? 'reabrir' : 'pagar'}" data-id="${esc(v.id)}" data-i="${v.i}"
-        aria-label="${paga ? 'Desfazer pagamento' : 'Marcar como paga'}: ${esc(v.conta.fornecedor)}">${paga ? 'Desfazer' : 'Paguei'}</button>
+        aria-label="${paga ? 'Desfazer pagamento' : 'Marcar como paga'}: ${esc(v.conta.fornecedor)}">${paga ? 'Desfazer' : 'Marcar paga'}</button>
     </li>`;
   }
   const atraso = (d) => { const n = R.diasEntre(d, R.hoje()); return n === 1 ? '1 dia de atraso' : `${n} dias de atraso`; };
@@ -510,13 +510,32 @@
     return n === R.valorBase(c, aberto.i) ? null : n;
   }
 
-  function pagar(id, i, ajuste) {
+  function guardarAjuste(ajuste) {
+    const antes = contas.find((c) => c.id === aberto.id).ocorrencias?.[aberto.i]?.ajuste ?? null;
+    if (ajuste !== antes) mudarParcela(aberto.id, aberto.i, { ajuste });
+  }
+
+  // Sempre pergunta antes de marcar como paga.
+  let aConfirmar = null;
+  function pedirPagamento(id, i) {
     const v = acharVenc(id, i);
     if (!v) return;
-    if (!v.valor && !ajuste) { abrirDetalhe(id, i); $('#det-erro').textContent = 'Informe o valor antes de marcar como paga.'; $('#det-valor').focus(); return; }
-    const antes = v.conta.ocorrencias?.[i]?.ajuste ?? null;
-    const novo = ajuste === undefined ? antes : ajuste;
-    mudarParcela(id, i, { pago: true, pagoEm: R.hoje(), ajuste: novo, valorPago: novo ?? R.valorBase(v.conta, i) });
+    if (!v.valor) { abrirDetalhe(id, i); $('#det-erro').textContent = 'Informe o valor antes de marcar como paga.'; $('#det-valor').focus(); return; }
+    aConfirmar = { id, i };
+    $('#confirma-corpo').innerHTML = `<h2 id="confirma-titulo">Confirma o pagamento?</h2>
+      <p><strong>${esc(v.conta.fornecedor)}</strong><br>${v.conta.produto ? `${esc(v.conta.produto)} · ` : ''}${v.parcela}<br>Vencimento em ${dataBR(v.data)}</p>
+      <p class="valor">${reais(v.valor)}</p>
+      <div class="acoes"><button type="button" data-acao="fechar" autofocus>Ainda não paguei</button>
+        <button type="button" class="primario" data-acao="confirmar-pagamento" disabled>Sim, já paguei</button></div>`;
+    $('#confirma').showModal();
+    // Um clique duplo no botão da lista não pode confirmar sem querer.
+    setTimeout(() => { const b = $('[data-acao="confirmar-pagamento"]'); if (b) b.disabled = false; }, 500);
+  }
+
+  function pagar({ id, i }) {
+    const v = acharVenc(id, i);
+    if (!v) return;
+    mudarParcela(id, i, { pago: true, pagoEm: R.hoje(), valorPago: v.valor });
     avisar(`${v.conta.fornecedor} marcada como paga.`, () => reabrir(id, i));
   }
   const reabrir = (id, i) => mudarParcela(id, i, { pago: false, pagoEm: null, valorPago: null });
@@ -692,17 +711,23 @@
     'mes-atual': () => { mes = R.hoje().slice(0, 7); desenhar(); },
     'ir-mes': (b) => { periodo = null; mes = b.dataset.mes; desenhar(); window.scrollTo(0, 0); $('#tela').focus(); },
     detalhe: (b) => abrirDetalhe(b.dataset.id, Number(b.dataset.i)),
-    pagar: (b) => pagar(b.dataset.id, Number(b.dataset.i)),
+    pagar: (b) => pedirPagamento(b.dataset.id, Number(b.dataset.i)),
+    'confirmar-pagamento': () => { $('#confirma').close(); pagar(aConfirmar); },
     reabrir: (b) => reabrir(b.dataset.id, Number(b.dataset.i)),
-    'det-pagar': () => { const a = ajusteDigitado(); if (a !== undefined) { $('#detalhe').close(); pagar(aberto.id, aberto.i, a); } },
+'det-pagar': () => {
+      const a = ajusteDigitado();
+      if (a === undefined) return;
+      $('#detalhe').close();
+      guardarAjuste(a);
+      pedirPagamento(aberto.id, aberto.i);
+    },
     'det-reabrir': () => { $('#detalhe').close(); reabrir(aberto.id, aberto.i); },
     'det-salvar': () => {
       if (!$('#det-valor').value.trim() && faltaValor(contas.find((c) => c.id === aberto.id))) return $('#detalhe').close();
       const a = ajusteDigitado();
       if (a === undefined) return;
       $('#detalhe').close();
-      const antes = contas.find((c) => c.id === aberto.id).ocorrencias?.[aberto.i]?.ajuste ?? null;
-      if (a !== antes) mudarParcela(aberto.id, aberto.i, { ajuste: a });
+      guardarAjuste(a);
     },
     editar: () => { $('#detalhe').close(); abrirForm(contas.find((c) => c.id === aberto.id)); },
     excluir: () => {
