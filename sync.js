@@ -34,23 +34,26 @@
   async function sincronizar(cfg, lerLocais, avisos) {
     for (let tentativa = 0; tentativa < 4; tentativa++) {
       const r = await pedir(cfg, `/contents/${ARQUIVO}`);
-      let remotas = [], sha;
+      let remotos = { contas: [], produtos: [] }, sha;
       if (r.ok) {
         const arq = await r.json();
         sha = arq.sha;
         if (!arq.content && arq.size > 0) throw new Error('O arquivo de dados ficou grande demais para sincronizar.');
-        try { remotas = JSON.parse(deBase64(arq.content)).contas.filter(Regras.contaValida); }
-        catch { throw new Error('O arquivo dados.json do repositório está danificado. Nada foi alterado.'); }
+        try {
+          const d = JSON.parse(deBase64(arq.content));
+          remotos = { contas: d.contas.filter(Regras.contaValida), produtos: (d.produtos || []).filter(Regras.produtoValido) };
+        } catch { throw new Error('O arquivo dados.json do repositório está danificado. Nada foi alterado.'); }
       } else if (r.status !== 404) throw new Error(`O GitHub respondeu com erro ${r.status}.`);
 
-      const juntas = Regras.juntar(remotas, lerLocais());
-      if (sha && JSON.stringify(juntas) === JSON.stringify(Regras.juntar(remotas, []))) return juntas;
+      const juntarCom = (l) => ({ contas: Regras.juntar(remotos.contas, l.contas), produtos: Regras.juntar(remotos.produtos, l.produtos) });
+      const juntos = juntarCom(lerLocais());
+      if (sha && JSON.stringify(juntos) === JSON.stringify(juntarCom({ contas: [], produtos: [] }))) return juntos;
 
-      const corpo = JSON.stringify({ versao: 1, contas: juntas, vencimentos: avisos(juntas) });
+      const corpo = JSON.stringify({ versao: 1, ...juntos, vencimentos: avisos(juntos.contas) });
       const w = await pedir(cfg, `/contents/${ARQUIVO}`, {
         method: 'PUT', body: JSON.stringify({ message: 'Atualiza contas', content: paraBase64(corpo), sha }),
       });
-      if (w.ok) return juntas;
+      if (w.ok) return juntos;
       if (w.status === 404) throw new Error('Repositório não encontrado ou sem permissão de escrita.');
       if (w.status !== 409 && w.status !== 422) throw new Error(`O GitHub respondeu com erro ${w.status}.`);
       // Outro aparelho gravou no mesmo instante: lê de novo e junta.

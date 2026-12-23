@@ -122,6 +122,24 @@ dialog form, #detalhe-corpo, .bloco, .campos { display: grid; gap: 14px; }
 #aviso { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 16px; min-height: 48px; border-radius: 8px; background: #101728; color: #fff; }
 #aviso .link { color: #b9caff; }
 
+.cabeca { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.intro { margin: 4px 0 16px; max-width: 60ch; }
+.produtos { margin-top: 16px; }
+.folha.produto { grid-template-columns: minmax(0, 1fr) auto; }
+.navmes .faixa { min-width: 0; text-align: left; margin-right: auto; }
+.navmes h3 { flex: 1; text-align: center; }
+.atalhos { display: flex; flex-wrap: wrap; gap: 8px; }
+.atalhos:empty { display: none; }
+#detalhe-corpo .navmes { margin: 0; }
+.calendario { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; text-align: center; }
+.calendario small { color: var(--suave); }
+.calendario button { position: relative; padding: 0; border-color: transparent; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.calendario .dia-hoje { border-color: var(--linha); font-weight: 700; }
+.calendario .tem::after { content: ""; position: absolute; left: calc(50% - 2.5px); bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.calendario .dentro { background: var(--fundo); border-radius: 0; }
+.calendario .ponta { background: #2c4fae; color: #fff; font-weight: 700; border-radius: 8px; }
+button:disabled { opacity: .5; cursor: default; }
+
 @media (max-width: 760px) {
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   main { padding: 16px 16px 32px; }

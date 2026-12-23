@@ -89,25 +89,28 @@
   const doMes = (contas, mes, dia) => vencimentos(contas, `${mes}-01`, fimDoMes(mes), dia);
   const soma = (lista) => lista.reduce((t, v) => t + v.valor, 0);
 
-  function resumo(contas, mes, dia) {
-    const lista = doMes(contas, mes, dia);
+  function resumoEntre(contas, de, ate, dia) {
+    const lista = vencimentos(contas, de, ate, dia);
     const pagas = lista.filter((v) => v.situacao === 'paga');
     const total = soma(lista);
     const pago = soma(pagas);
     return { lista, total, pago, falta: total - pago, quantas: lista.length, quantasPagas: pagas.length };
   }
 
+  const resumo = (contas, mes, dia) => resumoEntre(contas, `${mes}-01`, fimDoMes(mes), dia);
+
   const atrasadas = (contas, dia) =>
     vencimentos(contas, '0000-01-01', somaDias(dia, -1), dia).filter((v) => v.situacao !== 'paga');
 
   // Junta os dados de dois aparelhos: vale a alteração mais recente de cada
-  // conta e, separadamente, de cada parcela.
+  // conta ou produto e, separadamente, de cada parcela.
   function juntar(a, b) {
     const mapa = new Map();
     for (const c of [...a, ...b]) {
       const outro = mapa.get(c.id);
       if (!outro) { mapa.set(c.id, c); continue; }
       const base = c.alterada > outro.alterada ? c : outro;
+      if (!c.ocorrencias && !outro.ocorrencias) { mapa.set(c.id, base); continue; }
       const ocorrencias = { ...outro.ocorrencias };
       for (const [i, o] of Object.entries(c.ocorrencias || {})) {
         if (!ocorrencias[i] || o.t > ocorrencias[i].t) ocorrencias[i] = o;
@@ -126,7 +129,10 @@
         : c.tipo === 'parcelada' && Number.isInteger(c.parcelas) && c.parcelas >= 1 && c.parcelas <= 420);
   }
 
-  const api = { hoje, somaDias, somaMeses, diasEntre, lerValor, vencimento, valorBase, vencimentos, fimDoMes, doMes, soma, resumo, atrasadas, juntar, contaValida };
+  const produtoValido = (p) => !!p && typeof p.id === 'string' && typeof p.nome === 'string' && !!p.nome
+    && typeof p.fornecedor === 'string' && Number.isFinite(p.alterada);
+
+  const api = { hoje, somaDias, somaMeses, diasEntre, lerValor, vencimento, valorBase, vencimentos, fimDoMes, doMes, soma, resumo, resumoEntre, atrasadas, juntar, contaValida, produtoValido };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Regras = api;
 })(globalThis);

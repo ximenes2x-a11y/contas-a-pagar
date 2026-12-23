@@ -22,6 +22,10 @@ Abra **Ajustes** no aplicativo e siga os três passos: criar o repositório priv
 
 A chave fica guardada no navegador. Não use essa opção em computador de outras pessoas. Quando a chave vencer, crie outra e ligue de novo; as contas não se perdem.
 
+## Produtos e período
+
+Em **Produtos** ficam os itens comprados várias vezes, sem dia certo. Toque em **Lançar compra** a cada compra. Na tela **Mês**, **Escolher período** abre um calendário para ver a estimativa entre duas datas.
+
 ## 4. Lembretes
 
 | Como | Funciona com o app fechado? |

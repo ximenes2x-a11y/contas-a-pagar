@@ -23,10 +23,14 @@
     catch { avisar('Não foi possível salvar neste aparelho. O armazenamento do navegador está cheio ou bloqueado.'); return false; }
   };
   const lerContas = () => ler('contas', []).filter(R.contaValida);
+  const lerProdutos = () => ler('produtos', []).filter(R.produtoValido);
   let contas = lerContas();
+  let produtos = lerProdutos();
   let cfg = { antecedencia: 1, ...ler('ajustes', {}) };
   let tela = 'mes';
   let mes = R.hoje().slice(0, 7);
+  let periodo = null; // { de, ate } quando a estimativa não é a do mês
+  let buscaProduto = '';
   let filtros = { modo: 'vencimento', busca: '', situacao: 'todas', tipo: 'todos', periodo: '3' };
   let editando = null;
   let estadoSync = '';
@@ -34,6 +38,12 @@
   function mudarContas(novas) {
     contas = novas;
     gravar('contas', contas);
+    desenhar();
+    agendarSync();
+  }
+  function mudarProdutos(novos) {
+    produtos = novos;
+    gravar('produtos', produtos);
     desenhar();
     agendarSync();
   }
@@ -65,16 +75,18 @@
   const grupo = (titulo, lista) => (lista.length
     ? `<section class="grupo"><h3>${titulo}<span>${reais(R.soma(lista))}</span></h3><ul class="itens">${lista.map(folha).join('')}</ul></section>` : '');
 
+  const textoPeriodo = (p) => (p.de === p.ate ? dataBR(p.de) : `${p.de.slice(0, 4) === p.ate.slice(0, 4) ? dataBR(p.de).slice(0, 5) : dataBR(p.de)} a ${dataBR(p.ate)}`);
+
   function telaMes() {
     const dia = R.hoje();
     const atual = dia.slice(0, 7);
-    const r = R.resumo(contas, mes, dia);
+    const r = periodo ? R.resumoEntre(contas, periodo.de, periodo.ate, dia) : R.resumo(contas, mes, dia);
     const atrasadas = R.atrasadas(contas, dia);
     const venceHoje = R.vencimentos(contas, dia, dia, dia).filter((v) => v.situacao === 'hoje');
     const breve = cfg.antecedencia
       ? R.vencimentos(contas, R.somaDias(dia, 1), R.somaDias(dia, cfg.antecedencia), dia).filter((v) => v.situacao === 'aberta') : [];
     const por = (s) => r.lista.filter((v) => v.situacao === s);
-    const anteriores = mes === atual ? atrasadas.filter((v) => v.data < `${mes}-01`) : [];
+    const anteriores = !periodo && mes === atual ? atrasadas.filter((v) => v.data < `${mes}-01`) : [];
     const alerta = (classe, titulo, lista) => (lista.length
       ? `<div class="alerta ${classe}"><strong>${titulo}${R.soma(lista) ? `: ${reais(R.soma(lista))}` : ''}</strong><span>${lista.slice(0, 3).map((v) => esc(v.conta.fornecedor)).join(', ')}${lista.length > 3 ? ` e mais ${lista.length - 3}` : ''}</span></div>` : '');
     const semValor = contas.filter(faltaValor).length;
@@ -83,10 +95,12 @@
 
     return `
     <div class="navmes">
-      <button type="button" data-acao="mes" data-n="-1" aria-label="Mês anterior">‹</button>
+      ${periodo ? `<h2 class="faixa">${textoPeriodo(periodo)}</h2>
+      <button type="button" data-acao="limpar-periodo">Voltar ao mês</button>`
+      : `<button type="button" data-acao="mes" data-n="-1" aria-label="Mês anterior">‹</button>
       <h2>${nomeMes(mes)}</h2>
       <button type="button" data-acao="mes" data-n="1" aria-label="Próximo mês">›</button>
-      ${mes !== atual ? '<button type="button" data-acao="mes-atual">Voltar ao mês atual</button>' : ''}
+      ${mes !== atual ? '<button type="button" data-acao="mes-atual">Voltar ao mês atual</button>' : ''}`}
     </div>
     <div class="colunas"><div>
       ${alerta('atraso', `${contasN(atrasadas.length)} em atraso`, atrasadas)}
@@ -94,7 +108,8 @@
       ${alerta('', cfg.antecedencia === 1 ? 'Vence amanhã' : `Vence nos próximos ${cfg.antecedencia} dias`, breve)}
       ${semValor ? `<div class="alerta neutro"><strong>${contasN(semValor)} sem valor</strong><button type="button" data-acao="preencher">Preencher valores</button></div>` : ''}
       <section class="resumo">
-        <p class="nota">Estimativa para ${nomeMes(mes, false).toLowerCase()}</p>
+        <div class="cabeca"><p class="nota">Estimativa ${periodo ? 'do período' : `para ${nomeMes(mes, false).toLowerCase()}`}</p>
+          <button type="button" data-acao="periodo">Escolher período</button></div>
         <p class="total">${reais(r.total)}</p>
         ${semValorNoMes ? `<p class="nota">Ainda não inclui ${contasN(semValorNoMes)} sem valor.</p>` : ''}
         ${r.total ? `<progress max="${r.total}" value="${r.pago}" aria-label="Parte já paga"></progress>` : ''}
@@ -106,7 +121,7 @@
       ${grupo('Vencem hoje', por('hoje'))}
       ${grupo('A pagar', por('aberta'))}
       ${grupo('Pagas', por('paga'))}
-      ${!r.quantas && !anteriores.length ? `<div class="vazio"><p>${contas.some((c) => !c.excluida) ? 'Nenhuma conta neste mês.' : 'Cadastre a primeira conta para ver a estimativa do mês e os lembretes.'}</p><button type="button" class="primario" data-acao="nova">Nova conta</button></div>` : ''}
+      ${!r.quantas && !anteriores.length ? `<div class="vazio"><p>${contas.some((c) => !c.excluida) ? `Nenhuma conta ${periodo ? 'neste período' : 'neste mês'}.` : 'Cadastre a primeira conta para ver a estimativa do mês e os lembretes.'}</p><button type="button" class="primario" data-acao="nova">Nova conta</button></div>` : ''}
     </div>
     <aside><h3>Próximos meses</h3><ul class="proximos">${proximos.map((m) =>
       `<li><button type="button" data-acao="ir-mes" data-mes="${m}"><span>${nomeMes(m)}</span><b>${reais(R.resumo(contas, m, dia).total)}</b></button></li>`).join('')}</ul></aside></div>`;
@@ -174,6 +189,61 @@
       ${f.periodo === 'tudo' && fim !== '9999-12-31' ? '<p class="nota">As contas recorrentes aparecem até 12 meses à frente.</p>' : ''}`;
   }
 
+  // Produtos comprados sem data fixa: cada compra é lançada quando acontece.
+  function telaProdutos() {
+    return `<div class="cabeca"><h2>Produtos</h2><button type="button" data-acao="novo-produto">Novo produto</button></div>
+      <p class="nota intro">Para o que você compra várias vezes, sem dia certo. Toque em “Lançar compra” a cada compra e informe o valor.</p>
+      <label class="busca">Buscar<input type="search" id="busca-produto" value="${esc(buscaProduto)}" placeholder="Produto ou fornecedor"></label>
+      <div id="lista-produtos">${listaProdutos()}</div>`;
+  }
+
+  function listaProdutos() {
+    const norm = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const mesAtual = R.hoje().slice(0, 7);
+    const ativos = produtos.filter((p) => !p.excluida);
+    const lista = ativos.filter((p) => norm(`${p.nome} ${p.fornecedor}`).includes(norm(buscaProduto.trim())))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    if (!lista.length) return `<p class="vazio">${ativos.length ? 'Nenhum produto com essa busca.' : 'Nenhum produto cadastrado ainda.'}</p>`;
+    const compras = new Map();
+    for (const c of contas) {
+      if (c.excluida || c.inicio.slice(0, 7) !== mesAtual) continue;
+      const k = norm(c.produto);
+      const x = compras.get(k) || { n: 0, total: 0 };
+      compras.set(k, { n: x.n + 1, total: x.total + R.soma(R.vencimentos([c], c.inicio, c.tipo === 'recorrente' ? c.inicio : '9999-12-31')) });
+    }
+    return `<ul class="itens produtos">${lista.map((p) => {
+      const x = compras.get(norm(p.nome));
+      return `<li class="folha produto"><button type="button" class="corpo" data-acao="editar-produto" data-id="${esc(p.id)}" aria-label="Editar ${esc(p.nome)}">
+        <strong>${esc(p.nome)}</strong><span class="det">${esc(p.fornecedor)}${x ? ` · ${x.n} ${x.n === 1 ? 'compra' : 'compras'} neste mês${x.total ? `, ${reais(x.total)}` : ''}` : ''}</span></button>
+        <button type="button" class="pagar" data-acao="comprar" data-id="${esc(p.id)}" aria-label="Lançar compra: ${esc(p.nome)}">Lançar compra</button></li>`;
+    }).join('')}</ul>`;
+  }
+
+  function abrirProduto(p) {
+    aberto = { produto: p ? p.id : null };
+    $('#detalhe-corpo').innerHTML = `<h2 id="det-titulo">${p ? 'Editar produto' : 'Novo produto'}</h2>
+      <form id="form-produto" class="campos" novalidate>
+        <label>Produto<input name="nome" maxlength="120" autocomplete="off" value="${p ? esc(p.nome) : ''}"></label>
+        <label>Fornecedor<input name="fornecedor" maxlength="80" autocomplete="off" list="fornecedores" value="${p ? esc(p.fornecedor) : ''}"></label>
+        <p class="nota">Se compra de mais de um fornecedor, separe com barra. Exemplo: Loja A/Loja B.</p>
+        <p class="erro" role="alert" id="produto-erro"></p>
+        <div class="acoes">${p ? '<button type="button" class="perigo" data-acao="excluir-produto">Excluir</button>' : ''}
+          <button type="button" data-acao="fechar">Cancelar</button><button type="submit" class="primario">Salvar produto</button></div>
+      </form>`;
+    preencherSugestoes();
+    $('#detalhe').showModal();
+  }
+
+  function salvarProduto(f) {
+    const nome = f.nome.value.trim();
+    const fornecedor = f.fornecedor.value.trim();
+    if (!nome || !fornecedor) { $('#produto-erro').textContent = `Informe o ${nome ? 'fornecedor' : 'produto'}.`; (nome ? f.fornecedor : f.nome).focus(); return; }
+    const novo = { id: aberto.produto || novoId(), nome, fornecedor, alterada: Date.now() };
+    $('#detalhe').close();
+    mudarProdutos([...produtos.filter((p) => p.id !== novo.id), novo]);
+    avisar('Produto salvo.');
+  }
+
   function telaAjustes() {
     const perm = 'Notification' in window ? Notification.permission : 'sem';
     const textoPerm = {
@@ -203,14 +273,14 @@
         <div class="acoes"><button type="submit" class="primario">Ligar sincronização</button></div></form>`}
     </section>
     <section class="bloco"><h3>Cópia de segurança</h3>
-      <p class="nota">Baixe um arquivo com todas as contas. Ao restaurar, elas são somadas às que já estão aqui.</p>
+      <p class="nota">Baixe um arquivo com todas as contas e produtos. Ao restaurar, elas são somadas às que já estão aqui.</p>
       <div class="acoes"><button type="button" data-acao="exportar">Baixar cópia</button><button type="button" data-acao="importar">Restaurar cópia</button></div>
       <input type="file" id="arquivo" accept=".json,application/json" hidden>
     </section>`;
   }
 
   function desenhar() {
-    $('#tela').innerHTML = { mes: telaMes, lista: telaLista, ajustes: telaAjustes }[tela]();
+    $('#tela').innerHTML = { mes: telaMes, lista: telaLista, produtos: telaProdutos, ajustes: telaAjustes }[tela]();
     document.querySelectorAll('[data-tela]').forEach((b) => (b.dataset.tela === tela ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   }
 
@@ -237,7 +307,24 @@
   const form = $('#form');
   const campo = (n) => form.elements[n];
 
-  function abrirForm(c) {
+  const novoId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const partesFornecedor = (t) => t.split('/').map((x) => x.trim()).filter(Boolean);
+
+  function preencherSugestoes() {
+    const lista = (nomes) => [...new Set(nomes)].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((n) => `<option value="${esc(n)}">`).join('');
+    const ativos = produtos.filter((p) => !p.excluida);
+    $('#fornecedores').innerHTML = lista([...contas.filter((c) => !c.excluida).map((c) => c.fornecedor), ...ativos.flatMap((p) => partesFornecedor(p.fornecedor))]);
+    $('#produtos').innerHTML = lista(ativos.map((p) => p.nome));
+  }
+
+  // Preenche o fornecedor do produto; se houver mais de um, mostra os botões para escolher.
+  function usarProduto(p) {
+    const fs = partesFornecedor(p.fornecedor);
+    if (!campo('fornecedor').value.trim()) campo('fornecedor').value = fs[0] || p.fornecedor;
+    $('#opcoes-fornecedor').innerHTML = fs.length > 1 ? fs.map((n) => `<button type="button" data-acao="usar-fornecedor" data-nome="${esc(n)}">${esc(n)}</button>`).join('') : '';
+  }
+
+  function abrirForm(c, produto) {
     editando = c || null;
     form.reset();
     $('#form-erro').textContent = '';
@@ -249,9 +336,12 @@
       if (c.tipo === 'recorrente') { campo('frequencia').value = c.frequencia; campo('fim').value = c.fim || ''; }
       else { campo('parcelas').value = c.parcelas; campo('valorPor').value = c.valorPor; }
     }
-    $('#fornecedores').innerHTML = [...new Set(contas.filter((x) => !x.excluida).map((x) => x.fornecedor))].map((n) => `<option value="${esc(n)}">`).join('');
+    preencherSugestoes();
+    $('#opcoes-fornecedor').innerHTML = '';
+    if (produto) { campo('produto').value = produto.nome; usarProduto(produto); $('#form-titulo').textContent = 'Lançar compra'; }
     ajustarForm();
     $('#form-dialogo').showModal();
+    if (produto) campo('valor').focus();
   }
 
   function lerForm() {
@@ -277,6 +367,10 @@
     $('#previa').textContent = t;
   }
   form.addEventListener('input', ajustarForm);
+  campo('produto').addEventListener('change', () => {
+    const p = produtos.find((x) => !x.excluida && x.nome.toLowerCase() === campo('produto').value.trim().toLowerCase());
+    if (p) usarProduto(p); else $('#opcoes-fornecedor').innerHTML = '';
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -299,8 +393,7 @@
     } else {
       const ocorrencias = {};
       for (let i = 0; i < ja; i++) ocorrencias[i] = { pago: true, pagoEm: R.vencimento(d, i), valorPago: R.valorBase(d, i), t: agora };
-      const id = `${agora.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-      mudarContas([...contas, { id, ...d, criada: agora, ocorrencias, alterada: agora }]);
+      mudarContas([...contas, { id: novoId(), ...d, criada: agora, ocorrencias, alterada: agora }]);
     }
     $('#form-dialogo').close();
     avisar(editando ? 'Conta atualizada.' : 'Conta salva.');
@@ -343,6 +436,35 @@
     $('#detalhe').showModal();
   }
 
+  // Calendário para escolher o período: o primeiro toque marca o início; o segundo, o fim.
+  let cal = null;
+  function abrirPeriodo() {
+    cal = { de: periodo?.de || null, ate: periodo?.ate || null, mes: periodo ? periodo.de.slice(0, 7) : mes };
+    desenharCalendario();
+    $('#detalhe').showModal();
+  }
+
+  function desenharCalendario(foco) {
+    const dia = R.hoje();
+    const primeiro = `${cal.mes}-01`;
+    const ate = cal.ate || cal.de;
+    const porDia = new Map(R.doMes(contas, cal.mes, dia).map((v) => [v.data, true]));
+    let dias = '<span></span>'.repeat(utc(primeiro).getUTCDay());
+    for (let d = primeiro; d <= R.fimDoMes(cal.mes); d = R.somaDias(d, 1)) {
+      const dentro = cal.de && d >= cal.de && d <= ate;
+      const classe = [dentro && 'dentro', (d === cal.de || (cal.de && d === ate)) && 'ponta', d === dia && 'dia-hoje', porDia.has(d) && 'tem'].filter(Boolean).join(' ');
+      dias += `<button type="button" class="${classe}" data-acao="cal-dia" data-d="${d}" aria-pressed="${!!dentro}" aria-label="${dataBR(d)}${porDia.has(d) ? ', tem conta' : ''}">${Number(d.slice(8))}</button>`;
+    }
+    const r = cal.de && R.resumoEntre(contas, cal.de, ate, dia);
+    $('#detalhe-corpo').innerHTML = `<h2 id="det-titulo">Escolher período</h2>
+      <div class="atalhos"><button type="button" data-acao="cal-atalho" data-n="6">7 dias</button><button type="button" data-acao="cal-atalho" data-n="14">15 dias</button><button type="button" data-acao="cal-atalho" data-n="29">30 dias</button></div>
+      <div class="navmes"><button type="button" data-acao="cal-mes" data-n="-1" aria-label="Mês anterior">‹</button><h3>${nomeMes(cal.mes)}</h3><button type="button" data-acao="cal-mes" data-n="1" aria-label="Próximo mês">›</button></div>
+      <div class="calendario">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((n) => `<small>${n}</small>`).join('')}${dias}</div>
+      <p aria-live="polite">${!cal.de ? 'Toque no primeiro dia do período.' : `<strong>${textoPeriodo({ de: cal.de, ate })}: ${reais(r.total)}</strong><br><span class="nota">${cal.ate ? `${contasN(r.quantas)} no período.` : 'Agora toque no último dia.'}</span>`}</p>
+      <div class="acoes"><button type="button" data-acao="fechar">Cancelar</button><button type="button" class="primario" data-acao="cal-usar"${cal.de ? '' : ' disabled'}>Ver estimativa</button></div>`;
+    if (foco) $(foco, $('#detalhe-corpo'))?.focus();
+  }
+
   // Preenche de uma vez as contas cadastradas sem valor.
   function abrirPreencher() {
     const lista = contas.filter(faltaValor).sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -370,7 +492,7 @@
     mudarContas(contas.map((c) => (novos.has(c.id) ? comValor(c, novos.get(c.id)) : c)));
     avisar(`${novos.size === 1 ? '1 valor salvo' : `${novos.size} valores salvos`}.`);
   }
-  $('#detalhe').addEventListener('submit', (e) => { e.preventDefault(); salvarValores(); });
+  $('#detalhe').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'form-produto') salvarProduto(e.target.elements); else salvarValores(); });
 
   // Devolve o ajuste digitado (null = valor normal) ou undefined se for inválido.
   function ajusteDigitado() {
@@ -464,10 +586,14 @@
     const usado = cfg.sync;
     mostrarSync('Sincronizando…');
     try {
-      const juntas = await Sync.sincronizar(usado, () => contas, avisosDe);
+      const juntas = await Sync.sincronizar(usado, () => ({ contas, produtos }), avisosDe);
       if (cfg.sync === usado) {
-        const finais = R.juntar(juntas, contas);
-        if (JSON.stringify(finais) !== JSON.stringify(contas)) { contas = finais; gravar('contas', contas); desenharSePuder(); }
+        const finais = { contas: R.juntar(juntas.contas, contas), produtos: R.juntar(juntas.produtos, produtos) };
+        if (JSON.stringify(finais) !== JSON.stringify({ contas, produtos })) {
+          ({ contas, produtos } = finais);
+          gravar('contas', contas); gravar('produtos', produtos);
+          desenharSePuder();
+        }
         mostrarSync(`Última sincronização às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`);
         if (manual === true) avisar('Tudo sincronizado.');
       }
@@ -505,10 +631,14 @@
     try {
       const d = JSON.parse(await arq.text());
       if (!Array.isArray(d.contas)) throw 0;
+      const itens = Array.isArray(d.produtos) ? d.produtos : [];
       const boas = d.contas.filter(R.contaValida);
-      mudarContas(R.juntar(contas, boas));
-      const ruins = d.contas.length - boas.length;
-      avisar(`Cópia restaurada.${ruins ? ` ${ruins} itens com problema ficaram de fora.` : ''}`);
+      const bons = itens.filter(R.produtoValido);
+      if (bons.length) mudarProdutos(R.juntar(produtos, bons));
+      if (boas.length) mudarContas(R.juntar(contas, boas));
+      const ruins = d.contas.length + itens.length - boas.length - bons.length;
+      const partes = [boas.length && contasN(boas.length), bons.length && `${bons.length} ${bons.length === 1 ? 'produto' : 'produtos'}`].filter(Boolean);
+      avisar(`Cópia restaurada: ${partes.join(' e ') || 'nada para incluir'}.${ruins ? ` ${ruins} itens com problema ficaram de fora.` : ''}`);
     } catch { avisar('Esse arquivo não é uma cópia de segurança do app.'); }
   }
 
@@ -516,10 +646,34 @@
   const acoes = {
     nova: () => abrirForm(),
     preencher: abrirPreencher,
+    periodo: abrirPeriodo,
+    'limpar-periodo': () => { periodo = null; desenhar(); },
+    'cal-mes': (b) => { cal.mes = R.somaMeses(`${cal.mes}-01`, Number(b.dataset.n)).slice(0, 7); desenharCalendario(`[data-acao="cal-mes"][data-n="${b.dataset.n}"]`); },
+    'cal-dia': (b) => {
+      const { d } = b.dataset;
+      if (!cal.de || cal.ate || d < cal.de) { cal.de = d; cal.ate = null; } else cal.ate = d;
+      desenharCalendario(`[data-d="${d}"]`);
+    },
+    'cal-atalho': (b) => {
+      cal.de = R.hoje(); cal.ate = R.somaDias(cal.de, Number(b.dataset.n)); cal.mes = cal.de.slice(0, 7);
+      desenharCalendario('[data-acao="cal-usar"]');
+    },
+    'cal-usar': () => { periodo = { de: cal.de, ate: cal.ate || cal.de }; $('#detalhe').close(); desenhar(); window.scrollTo(0, 0); },
+    'novo-produto': () => abrirProduto(),
+    'editar-produto': (b) => abrirProduto(produtos.find((p) => p.id === b.dataset.id)),
+    'excluir-produto': () => {
+      const id = aberto.produto;
+      $('#detalhe').close();
+      const marcar = (x) => mudarProdutos(produtos.map((p) => (p.id === id ? { ...p, excluida: x, alterada: Date.now() } : p)));
+      marcar(true);
+      avisar('Produto excluído. As compras já lançadas continuam.', () => marcar(false));
+    },
+    comprar: (b) => abrirForm(null, produtos.find((p) => p.id === b.dataset.id)),
+    'usar-fornecedor': (b) => { campo('fornecedor').value = b.dataset.nome; campo('valor').focus(); },
     fechar: (b) => b.closest('dialog').close(),
     mes: (b) => { mes = R.somaMeses(`${mes}-01`, Number(b.dataset.n)).slice(0, 7); desenhar(); $(`[data-acao="mes"][data-n="${b.dataset.n}"]`).focus(); },
     'mes-atual': () => { mes = R.hoje().slice(0, 7); desenhar(); },
-    'ir-mes': (b) => { mes = b.dataset.mes; desenhar(); window.scrollTo(0, 0); $('#tela').focus(); },
+    'ir-mes': (b) => { periodo = null; mes = b.dataset.mes; desenhar(); window.scrollTo(0, 0); $('#tela').focus(); },
     detalhe: (b) => abrirDetalhe(b.dataset.id, Number(b.dataset.i)),
     pagar: (b) => pagar(b.dataset.id, Number(b.dataset.i)),
     reabrir: (b) => reabrir(b.dataset.id, Number(b.dataset.i)),
@@ -545,7 +699,7 @@
     agenda: arquivoAgenda,
     sincronizar: () => sincronizar(true),
     'desligar-sync': () => { delete cfg.sync; gravar('ajustes', cfg); desenhar(); avisar('Sincronização desligada. As contas continuam neste aparelho.'); },
-    exportar: () => baixar(`contas-${R.hoje()}.json`, JSON.stringify({ versao: 1, contas }, null, 1), 'application/json'),
+    exportar: () => baixar(`contas-${R.hoje()}.json`, JSON.stringify({ versao: 1, contas, produtos }, null, 1), 'application/json'),
     importar: () => $('#arquivo').click(),
   };
 
@@ -556,6 +710,7 @@
     else if (b.dataset.acao) acoes[b.dataset.acao](b);
   });
   $('#tela').addEventListener('input', (e) => {
+    if (e.target.id === 'busca-produto') { buscaProduto = e.target.value; $('#lista-produtos').innerHTML = listaProdutos(); return; }
     const n = e.target.dataset.filtro;
     if (!n) return;
     filtros[n] = e.target.value;
@@ -568,7 +723,7 @@
   $('#tela').addEventListener('submit', (e) => { e.preventDefault(); if (e.target.id === 'form-sync') ligarSync(e.target.elements); });
 
   // Outra aba do mesmo navegador alterou os dados.
-  window.addEventListener('storage', (e) => { if (e.key === 'contas') { contas = lerContas(); desenharSePuder(); } });
+  window.addEventListener('storage', (e) => { if (e.key === 'contas' || e.key === 'produtos') { contas = lerContas(); produtos = lerProdutos(); desenharSePuder(); } });
   window.addEventListener('online', agendarSync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { desenharSePuder(); lembrar(); agendarSync(); } });
   setInterval(() => { desenharSePuder(); lembrar(); agendarSync(); }, 15 * 60000);

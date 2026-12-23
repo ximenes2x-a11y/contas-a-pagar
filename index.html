@@ -19,6 +19,7 @@
   <nav aria-label="Telas">
     <button type="button" data-tela="mes">Mês</button>
     <button type="button" data-tela="lista">Listagem</button>
+    <button type="button" data-tela="produtos">Produtos</button>
     <button type="button" data-tela="ajustes">Ajustes</button>
   </nav>
   <button type="button" class="primario" data-acao="nova">Nova conta</button>
@@ -29,8 +30,10 @@
   <form id="form" novalidate>
     <h2 id="form-titulo">Nova conta</h2>
     <label>Fornecedor<input name="fornecedor" maxlength="80" autocomplete="off" list="fornecedores"></label>
+    <div id="opcoes-fornecedor" class="atalhos"></div>
     <datalist id="fornecedores"></datalist>
-    <label>Produto ou serviço (opcional)<input name="produto" maxlength="120" autocomplete="off"></label>
+    <datalist id="produtos"></datalist>
+    <label>Produto ou serviço (opcional)<input name="produto" maxlength="120" autocomplete="off" list="produtos"></label>
     <fieldset class="escolha">
       <legend>Como você paga</legend>
       <label><input type="radio" name="tipo" value="parcelada" checked><span>À vista ou parcelado</span></label>
