@@ -78,7 +78,9 @@ progress::-moz-progress-bar { background: var(--paga); }
 .corpo .det { color: var(--suave); font-size: .9rem; grid-column: 1; }
 .corpo .val { grid-column: 2; grid-row: 1 / span 2; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pagar { align-self: center; margin-right: 12px; padding: 0 14px; }
-.paga .pagar { color: var(--suave); }
+.folha [data-acao="situacao"] { min-width: 96px; font-size: .875rem; font-weight: 700; color: var(--hoje); background: var(--hoje-f); border-color: currentColor; }
+.atrasada [data-acao="situacao"] { color: var(--atraso); background: var(--atraso-f); }
+.paga [data-acao="situacao"] { color: var(--paga); background: var(--paga-f); }
 
 .proximos { list-style: none; margin: 8px 0 0; padding: 0; }
 .proximos button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 4px; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; background: none; font-variant-numeric: tabular-nums; }

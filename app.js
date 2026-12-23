@@ -67,8 +67,8 @@
         <span class="det">${v.conta.produto ? `${esc(v.conta.produto)} · ` : ''}${v.parcela}${nota}</span>
         <span class="val">${valorTxt(v.valor)}</span>
       </button>
-      <button type="button" class="pagar" data-acao="${paga ? 'reabrir' : 'pagar'}" data-id="${esc(v.id)}" data-i="${v.i}"
-        aria-label="${paga ? 'Desfazer pagamento' : 'Marcar como paga'}: ${esc(v.conta.fornecedor)}">${paga ? 'Desfazer' : 'Marcar paga'}</button>
+      <button type="button" class="pagar" data-acao="situacao" data-id="${esc(v.id)}" data-i="${v.i}"
+        title="${paga ? 'Clique para voltar para A PAGAR' : 'Clique quando pagar'}" aria-label="${paga ? 'PAGA. Voltar para a pagar' : 'A PAGAR. Marcar como paga'}: ${esc(v.conta.fornecedor)}">${paga ? 'PAGA' : 'A PAGAR'}</button>
     </li>`;
   }
   const atraso = (d) => { const n = R.diasEntre(d, R.hoje()); return n === 1 ? '1 dia de atraso' : `${n} dias de atraso`; };
@@ -515,21 +515,22 @@
     if (ajuste !== antes) mudarParcela(aberto.id, aberto.i, { ajuste });
   }
 
-  // Sempre pergunta antes de marcar como paga.
+  // O botão da conta mostra a situação; ao clicar, sempre pergunta antes de mudar.
   let aConfirmar = null;
-  function pedirPagamento(id, i) {
+  function pedirMudanca(id, i) {
     const v = acharVenc(id, i);
     if (!v) return;
-    if (!v.valor) { abrirDetalhe(id, i); $('#det-erro').textContent = 'Informe o valor antes de marcar como paga.'; $('#det-valor').focus(); return; }
+    if (!v.valor && v.situacao !== 'paga') { abrirDetalhe(id, i); $('#det-erro').textContent = 'Informe o valor antes de marcar como paga.'; $('#det-valor').focus(); return; }
     aConfirmar = { id, i };
-    $('#confirma-corpo').innerHTML = `<h2 id="confirma-titulo">Confirma o pagamento?</h2>
+    const paga = v.situacao === 'paga';
+    $('#confirma-corpo').innerHTML = `<h2 id="confirma-titulo">${paga ? 'Voltar para A PAGAR?' : 'Confirma o pagamento?'}</h2>
       <p><strong>${esc(v.conta.fornecedor)}</strong><br>${v.conta.produto ? `${esc(v.conta.produto)} · ` : ''}${v.parcela}<br>Vencimento em ${dataBR(v.data)}</p>
       <p class="valor">${reais(v.valor)}</p>
-      <div class="acoes"><button type="button" data-acao="fechar" autofocus>Ainda não paguei</button>
-        <button type="button" class="primario" data-acao="confirmar-pagamento" disabled>Sim, já paguei</button></div>`;
+      <div class="acoes"><button type="button" data-acao="fechar" autofocus>${paga ? 'Não, está paga' : 'Ainda não paguei'}</button>
+        <button type="button" class="primario" data-acao="confirmar-mudanca" disabled>${paga ? 'Sim, voltar' : 'Sim, já paguei'}</button></div>`;
     $('#confirma').showModal();
     // Um clique duplo no botão da lista não pode confirmar sem querer.
-    setTimeout(() => { const b = $('[data-acao="confirmar-pagamento"]'); if (b) b.disabled = false; }, 500);
+    setTimeout(() => { const b = $('[data-acao="confirmar-mudanca"]'); if (b) b.disabled = false; }, 500);
   }
 
   function pagar({ id, i }) {
@@ -711,15 +712,18 @@
     'mes-atual': () => { mes = R.hoje().slice(0, 7); desenhar(); },
     'ir-mes': (b) => { periodo = null; mes = b.dataset.mes; desenhar(); window.scrollTo(0, 0); $('#tela').focus(); },
     detalhe: (b) => abrirDetalhe(b.dataset.id, Number(b.dataset.i)),
-    pagar: (b) => pedirPagamento(b.dataset.id, Number(b.dataset.i)),
-    'confirmar-pagamento': () => { $('#confirma').close(); pagar(aConfirmar); },
-    reabrir: (b) => reabrir(b.dataset.id, Number(b.dataset.i)),
+    situacao: (b) => pedirMudanca(b.dataset.id, Number(b.dataset.i)),
+    'confirmar-mudanca': () => {
+      const { id, i } = aConfirmar;
+      $('#confirma').close();
+      if (acharVenc(id, i)?.situacao === 'paga') { reabrir(id, i); avisar('A conta voltou para A PAGAR.'); } else pagar(aConfirmar);
+    },
 'det-pagar': () => {
       const a = ajusteDigitado();
       if (a === undefined) return;
       $('#detalhe').close();
       guardarAjuste(a);
-      pedirPagamento(aberto.id, aberto.i);
+      pedirMudanca(aberto.id, aberto.i);
     },
     'det-reabrir': () => { $('#detalhe').close(); reabrir(aberto.id, aberto.i); },
     'det-salvar': () => {
